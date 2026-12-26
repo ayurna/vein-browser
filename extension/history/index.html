@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>History &amp; Sessions — Vein</title>
+  <link rel="icon" type="image/png" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="history.css">
+</head>
+<body>
+  <div class="v-grain"></div>
+  <div class="v-frame"></div>
+
+  <div class="hist-page">
+    <header class="hist-top">
+      <div class="hist-brand">
+        <img src="../icons/icon-48.png" alt="Vein" class="hist-logo">
+        <div>
+          <div class="v-eyebrow">VEIN / MADE FOR DEVELOPERS</div>
+          <h1>History &amp; Sessions</h1>
+        </div>
+      </div>
+      <div class="hist-actions">
+        <input id="histSearch" class="hist-search" type="search" placeholder="Search history...">
+        <button class="v-btn" id="btnRestoreAll">RESTORE LAST SESSION</button>
+        <button class="v-btn" id="btnClearHist">CLEAR HISTORY</button>
+      </div>
+    </header>
+
+    <div class="hist-tabs">
+      <button class="htab active" data-tab="recent">01 / RECENTLY CLOSED</button>
+      <button class="htab" data-tab="history">02 / BROWSING HISTORY</button>
+    </div>
+
+    <section class="hpane active" id="pane-recent">
+      <div class="hist-list" id="closedList"></div>
+    </section>
+
+    <section class="hpane" id="pane-history">
+      <div class="hist-list" id="historyList"></div>
+    </section>
+
+    <footer class="hist-foot">
+      <span class="v-eyebrow">VEIN · HISTORY &amp; SESSIONS</span>
+      <a class="foot-org" href="https://expel.lol" target="_blank" rel="noopener noreferrer">made by expel.lol</a>
+    </footer>
+  </div>
+
+  <script src="../shared/api.js"></script>
+  <script src="history.js"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+body {
+  width: 288px;
+  background: var(--v-bg);
+  padding: 14px;
+  border: 1px solid var(--v-line);
+}
+
+.hub {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.hub-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.hub-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  object-fit: cover;
+}
+
+.hub-title {
+  font-family: var(--v-font-display);
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.hub-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hub-item {
+  justify-content: space-between;
+  padding: 8px 10px;
+  font-size: 10.5px;
+}
+
+.hub-item kbd {
+  font-size: 9px;
+  color: var(--v-fg-dim);
+  font-family: var(--v-font-mono);
+}
+
+.hub-mods {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mod-mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 2px 0;
+}
+
+.hub-foot {
+  text-align: right;
+  font-size: 9.5px;
+  text-transform: lowercase;
+  padding-top: 6px;
+  border-top: 1px dotted var(--v-line);
+}

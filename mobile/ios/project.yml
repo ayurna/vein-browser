@@ -1,0 +1,19 @@
+name: Vein
+options:
+  bundleIdPrefix: lol.expel
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  Vein:
+    type: application
+    platform: iOS
+    sources:
+      - path: Vein
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: lol.expel.vein
+        MARKETING_VERSION: 1.0.0
+        CURRENT_PROJECT_VERSION: 1
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: Vein/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

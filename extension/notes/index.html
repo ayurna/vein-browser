@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Notes — Vein</title>
+  <link rel="icon" type="image/png" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="notes.css">
+</head>
+<body>
+  <div class="v-grain"></div>
+  <div class="notes-shell" id="notesShell">
+    <aside class="notes-rail" id="notesRail">
+      <div class="nr-head">
+        <img src="../icons/icon-32.png" alt="Vein" class="nr-logo">
+        <span>NOTES</span>
+        <button class="v-btn nr-new" id="btnNewNote">+</button>
+      </div>
+      <input id="noteSearch" class="nr-search" type="search" placeholder="Search notes...">
+      <div class="nr-list" id="noteList"></div>
+      <div class="nr-foot">
+        <span class="v-eyebrow" id="saveState">SYNCED</span>
+        <a class="nr-org" href="https://expel.lol" target="_blank" rel="noopener noreferrer">expel.lol</a>
+      </div>
+    </aside>
+
+    <div class="resize-bar" id="resizeBar" title="Drag to resize"></div>
+
+    <main class="notes-editor">
+      <div class="ne-top">
+        <input id="noteTitle" class="ne-title" placeholder="Untitled note">
+        <div class="ne-actions">
+          <span class="v-eyebrow" id="wordCount">0 WORDS</span>
+          <button class="v-btn" id="btnDelNote">DELETE</button>
+        </div>
+      </div>
+      <textarea id="noteBody" class="ne-body" placeholder="Write quick developer notes..."></textarea>
+    </main>
+  </div>
+  <script src="../shared/api.js"></script>
+  <script src="notes.js"></script>
+</body>
+</html>

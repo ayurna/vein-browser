@@ -1,0 +1,127 @@
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--v-bg);
+}
+
+.split-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--v-line);
+  background: var(--v-glass);
+  backdrop-filter: blur(18px);
+}
+
+.split-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--v-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+
+.split-brand img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  object-fit: cover;
+}
+
+.layout-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.layout-btns .v-btn {
+  padding: 5px 10px;
+  font-size: 10px;
+}
+
+.layout-btns .v-btn.active {
+  background: var(--v-inv-bg);
+  color: var(--v-inv-fg);
+  border-color: var(--v-inv-bg);
+}
+
+.split-tip {
+  margin-left: auto;
+  font-size: 9.5px;
+}
+
+.panes {
+  display: flex;
+  padding: 6px;
+  height: calc(100vh - 46px);
+  gap: 0;
+}
+
+.panes.layout-4 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 6px;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--v-line);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--v-bg-elev);
+  min-width: 160px;
+  flex: 1 1 0;
+}
+
+.split-drag {
+  width: 8px;
+  cursor: ew-resize;
+  flex-shrink: 0;
+  border-radius: 4px;
+  margin: 0 1px;
+  transition: background-color 140ms ease;
+}
+
+.split-drag:hover,
+.split-drag.active {
+  background: var(--v-sky);
+}
+
+.pane-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--v-line);
+  background: var(--v-glass);
+}
+
+.pane-url {
+  flex: 1;
+  border: 1px solid var(--v-line);
+  background: var(--v-bg);
+  border-radius: 2px;
+  padding: 5px 8px;
+  font-family: var(--v-font-mono);
+  font-size: 11.5px;
+  outline: none;
+}
+
+.pane-url:focus {
+  border-color: var(--v-sky);
+}
+
+.pane-btn {
+  padding: 5px 8px;
+  font-size: 10px;
+}
+
+.pane iframe {
+  flex: 1;
+  border: none;
+  background: #fff;
+}

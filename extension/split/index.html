@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Vein Split View</title>
+  <link rel="icon" type="image/png" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="split.css">
+</head>
+<body>
+  <header class="split-bar">
+    <div class="split-brand">
+      <img src="../icons/icon-32.png" alt="Vein">
+      <span>SPLIT VIEW</span>
+    </div>
+    <div class="layout-btns">
+      <button class="v-btn active" data-layout="2">2 PANES</button>
+      <button class="v-btn" data-layout="3">3 PANES</button>
+      <button class="v-btn" data-layout="4">4 GRID</button>
+    </div>
+    <div class="split-tip v-eyebrow">Right-click any tab -&gt; Add Split View for native split mode</div>
+  </header>
+
+  <main class="panes layout-2" id="panesGrid"></main>
+
+  <script src="../shared/api.js"></script>
+  <script src="split.js"></script>
+</body>
+</html>

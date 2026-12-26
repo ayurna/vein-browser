@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Prism — Vein Downloads</title>
+  <link rel="icon" type="image/png" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="prism.css">
+</head>
+<body>
+  <div class="v-grain"></div>
+  <div class="v-frame"></div>
+
+  <div class="prism-page">
+    <header class="prism-top">
+      <div class="prism-brand">
+        <img src="../icons/icon-48.png" alt="Prism" class="prism-mark">
+        <div>
+          <div class="v-eyebrow">VEIN / BUILT-IN ACCELERATOR</div>
+          <h1>Prism</h1>
+        </div>
+      </div>
+      <div class="prism-top-btns">
+        <button class="v-btn" id="btnNativeDl">NATIVE DOWNLOADS</button>
+        <button class="v-btn v-btn-solid" id="btnSettings">SETTINGS</button>
+      </div>
+    </header>
+
+    <form class="v-glass prism-form" id="prismForm">
+      <div class="pf-row">
+        <input id="dlUrl" class="pf-input" type="url" placeholder="https://example.com/file.zip" required>
+        <input id="dlName" class="pf-input pf-name" type="text" placeholder="Optional filename">
+        <select id="dlSegs" class="pf-select" title="Parallel connections">
+          <option value="4">4 Streams</option>
+          <option value="8" selected>8 Streams</option>
+          <option value="12">12 Streams</option>
+          <option value="16">16 Streams</option>
+        </select>
+        <button type="submit" class="v-btn v-btn-solid pf-go">ACCELERATE</button>
+      </div>
+      <div class="pf-status v-eyebrow" id="prismStatus">MULTI-SEGMENT HTTP RANGE ENGINE READY</div>
+    </form>
+
+    <section class="prism-sec">
+      <div class="sec-head">
+        <span class="v-eyebrow">01 / ACTIVE &amp; PRISM JOBS</span>
+        <span class="v-eyebrow" id="jobCount">00</span>
+      </div>
+      <div class="job-list" id="jobList"></div>
+    </section>
+
+    <hr class="v-rule-dotted">
+
+    <section class="prism-sec">
+      <div class="sec-head">
+        <span class="v-eyebrow">02 / RECENT BROWSER DOWNLOADS</span>
+        <button class="v-btn" id="btnRefreshNative">REFRESH</button>
+      </div>
+      <div class="job-list" id="nativeList"></div>
+    </section>
+
+    <footer class="prism-foot">
+      <span class="v-eyebrow">PRISM / MADE FOR DEVELOPERS</span>
+      <a class="v-eyebrow foot-org" href="https://expel.lol" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">made by expel.lol</a>
+    </footer>
+  </div>
+
+  <script src="../shared/api.js"></script>
+  <script src="prism.js"></script>
+</body>
+</html>

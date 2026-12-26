@@ -54,7 +54,19 @@ Vein is a minimal desktop browser powered by a native Rust core and a custom Gec
 
 Note: On a Windows machine without JDK/Android SDK or macOS/Xcode installed, `.apk` and `.ipa` binaries cannot be compiled locally. Use the included GitHub Actions workflow (`.github/workflows/mobilebuild.yml`) to build and download both artifacts automatically.
 
-## Running the Desktop Browser
+## Direct Windows Installer (No Setup Needed)
+
+Download `Vein-Setup.exe` from GitHub Releases and double-click it. It installs Vein into `%LOCALAPPDATA%\Vein`, creates Desktop and Start Menu shortcuts with the round flower icon, and launches Vein immediately - no Rust, Visual Studio, or separate Firefox installation required.
+
+To rebuild the standalone installer from source:
+```powershell
+cargo build --release --bin vein
+cargo build --release --bin veinsetup
+powershell -ExecutionPolicy Bypass -File scripts\buildinstaller.ps1
+```
+Output: `release\Vein-Setup.exe`.
+
+## Running the Desktop Browser From Source
 
 Run all commands from the repository root (`c:\Users\THIS PC\vein`).
 

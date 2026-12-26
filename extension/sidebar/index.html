@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Vein Sidebar</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="sidebar.css">
+</head>
+<body>
+  <div class="v-grain"></div>
+  <div class="sb">
+    <header class="sb-head">
+      <div class="sb-brand">
+        <img src="../icons/icon-48.png" alt="Vein" class="sb-icon">
+        <div>
+          <div class="sb-wordmark">VEIN</div>
+          <div class="v-eyebrow" id="sbCore">SYNC</div>
+        </div>
+      </div>
+      <div class="sb-head-btns">
+        <button class="v-btn sb-mini" id="btnShield" title="Shield and Blocker">SHD</button>
+        <button class="v-btn sb-mini" id="btnSettings" title="Settings">CFG</button>
+      </div>
+    </header>
+
+    <div class="sb-ws" id="sbWs"></div>
+
+    <div class="sb-ess-head">
+      <span class="v-eyebrow" id="sbWsLabel">01 / INDEX</span>
+      <button class="sb-text-btn" id="btnPinActive">+ PIN</button>
+    </div>
+    <div class="sb-ess" id="sbEss"></div>
+
+    <div class="sb-switch">
+      <button class="sb-tab active" data-pane="tabs">TABS</button>
+      <button class="sb-tab" data-pane="bookmarks">MARKS</button>
+      <button class="sb-tab" id="btnOpenHistory">HIST</button>
+    </div>
+
+    <div class="sb-search-wrap">
+      <input id="sbFilter" class="sb-filter" placeholder="Filter...">
+    </div>
+
+    <section class="sb-pane active" id="paneTabs">
+      <div class="sb-list" id="tabList"></div>
+    </section>
+
+    <section class="sb-pane" id="paneBookmarks">
+      <div class="sb-list" id="bookmarkList"></div>
+    </section>
+
+    <footer class="sb-foot">
+      <button class="v-btn sb-foot-btn" id="btnNewTab">+ TAB</button>
+      <button class="v-btn sb-foot-btn" id="btnNotes">NOTES</button>
+      <button class="v-btn sb-foot-btn" id="btnPrism">PRISM</button>
+      <button class="v-btn sb-foot-btn" id="btnSplit">SPLIT</button>
+    </footer>
+  </div>
+  <script src="../shared/api.js"></script>
+  <script src="sidebar.js"></script>
+</body>
+</html>

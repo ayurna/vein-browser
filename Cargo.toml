@@ -1,0 +1,38 @@
+[package]
+name = "vein"
+version = "1.0.0"
+edition = "2021"
+description = "Vein"
+authors = ["expel.lol"]
+
+[[bin]]
+name = "vein"
+path = "src/main.rs"
+
+[[bin]]
+name = "veinsetup"
+path = "src/installer.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tiny_http = "0.12"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Graphics_Dwm",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>Vein</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --fg: #f5f8ff;
+      --muted: rgba(240, 245, 255, 0.68);
+      --glass: rgba(14, 18, 28, 0.78);
+      --line: rgba(255, 255, 255, 0.16);
+      --sky: #5cb0ff;
+    }
+    body.light {
+      --bg: #f7f8fa;
+      --fg: #0a0c10;
+      --muted: rgba(10, 12, 16, 0.65);
+      --glass: rgba(255, 255, 255, 0.86);
+      --line: rgba(10, 12, 16, 0.16);
+      --sky: #2f8be6;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .wrap {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 28px 18px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      font-size: 14px;
+    }
+    .brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+    }
+    .pill {
+      border: 1px solid var(--line);
+      background: var(--glass);
+      color: var(--fg);
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+    }
+    .hero {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding-top: 24px;
+    }
+    .hero img {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      box-shadow: 0 14px 36px rgba(47, 139, 230, 0.28);
+    }
+    .clock {
+      font-size: 62px;
+      font-weight: 200;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      margin: 6px 0 0;
+    }
+    .desc {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .search {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+    }
+    .search input {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--fg);
+      font-size: 14px;
+    }
+    .search button {
+      border: none;
+      background: var(--sky);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 12px;
+      padding: 8px 14px;
+      border-radius: 4px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .card {
+      text-decoration: none;
+      color: var(--fg);
+      border: 1px solid var(--line);
+      background: var(--glass);
+      border-radius: 6px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 15px;
+    }
+    .code {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+    .foot {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .foot a {
+      color: var(--fg);
+      text-decoration: none;
+    }
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(14px);
+    }
+    .modal[hidden] { display: none; }
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--glass);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 22px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+    }
+    .modal-card img { width: 52px; height: 52px; border-radius: 50%; }
+    .modal-card h2 { margin: 0; font-size: 20px; font-weight: 600; }
+    .modal-card p { margin: 0; font-size: 12.5px; color: var(--muted); }
+    .eng-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; }
+    .eng-btn {
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .eng-btn.active { background: var(--sky); border-color: var(--sky); color: #ffffff; }
+    .go-btn {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 6px;
+      background: var(--sky);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg"></canvas>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <img src="icon.png" alt="Vein">
+        <span>VEIN</span>
+      </div>
+      <button class="pill" id="themeBtn" type="button">LIGHT</button>
+    </div>
+
+    <div class="hero">
+      <img src="icon.png" alt="Vein">
+      <div class="clock" id="clock">00:00</div>
+      <p class="desc">Made for developers</p>
+      <form class="search" id="form">
+        <input id="q" type="text" placeholder="Search or enter URL" autocomplete="off">
+        <button type="submit">GO</button>
+      </form>
+    </div>
+
+    <div class="grid" id="grid">
+      <a class="card" href="https://github.com"><span>GitHub</span><span class="code">GH</span></a>
+      <a class="card" href="https://www.youtube.com"><span>YouTube</span><span class="code">YT</span></a>
+      <a class="card" href="https://www.reddit.com"><span>Reddit</span><span class="code">RD</span></a>
+      <a class="card" href="https://news.ycombinator.com"><span>Hacker News</span><span class="code">HN</span></a>
+      <a class="card" href="https://doc.rust-lang.org/std/"><span>Rust Docs</span><span class="code">RS</span></a>
+      <a class="card" href="https://expel.lol"><span>expel.lol</span><span class="code">EX</span></a>
+    </div>
+
+    <div class="foot">
+      <span>MADE FOR DEVELOPERS</span>
+      <a href="https://expel.lol">expel llp</a>
+    </div>
+  </div>
+  <div class="modal" id="setupModal" hidden>
+    <div class="modal-card">
+      <img src="icon.png" alt="Vein">
+      <h2>Choose your search engine</h2>
+      <p>Pick a default engine for Vein mobile.</p>
+      <div class="eng-grid" id="engGrid">
+        <button type="button" class="eng-btn active" data-engine="duckduckgo">DuckDuckGo</button>
+        <button type="button" class="eng-btn" data-engine="google">Google</button>
+        <button type="button" class="eng-btn" data-engine="brave">Brave</button>
+        <button type="button" class="eng-btn" data-engine="startpage">Startpage</button>
+        <button type="button" class="eng-btn" data-engine="ecosia">Ecosia</button>
+        <button type="button" class="eng-btn" data-engine="bing">Bing</button>
+      </div>
+      <button type="button" class="go-btn" id="setupDone">CONTINUE</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById("bg");
+    const ctx = canvas.getContext("2d");
+    const themeBtn = document.getElementById("themeBtn");
+    let light = localStorage.getItem("veinMobileTheme") === "light";
+    let engine = localStorage.getItem("veinMobileEngine") || "";
+    let t = 0;
+
+    function engineSearchUrl(q) {
+      const e = encodeURIComponent(q);
+      if (engine === "google") return "https://www.google.com/search?q=" + e;
+      if (engine === "brave") return "https://search.brave.com/search?q=" + e;
+      if (engine === "startpage") return "https://www.startpage.com/do/search?q=" + e;
+      if (engine === "ecosia") return "https://www.ecosia.org/search?q=" + e;
+      if (engine === "bing") return "https://www.bing.com/search?q=" + e;
+      return "https://duckduckgo.com/?q=" + e;
+    }
+
+    const setupModal = document.getElementById("setupModal");
+    if (!engine) {
+      let picked = "duckduckgo";
+      setupModal.hidden = false;
+      const btns = Array.from(document.querySelectorAll(".eng-btn[data-engine]"));
+      btns.forEach((b) => {
+        b.addEventListener("click", () => {
+          picked = b.dataset.engine;
+          btns.forEach((x) => x.classList.toggle("active", x.dataset.engine === picked));
+        });
+      });
+      document.getElementById("setupDone").addEventListener("click", () => {
+        engine = picked;
+        localStorage.setItem("veinMobileEngine", engine);
+        setupModal.hidden = true;
+      });
+    }
+
+    function applyTheme() {
+      document.body.classList.toggle("light", light);
+      themeBtn.textContent = light ? "DARK" : "LIGHT";
+      if (window.VeinNative && window.VeinNative.setTheme) {
+        window.VeinNative.setTheme(light ? "light" : "dark");
+      }
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.veinTheme) {
+        window.webkit.messageHandlers.veinTheme.postMessage(light ? "light" : "dark");
+      }
+    }
+
+    themeBtn.addEventListener("click", () => {
+      light = !light;
+      localStorage.setItem("veinMobileTheme", light ? "light" : "dark");
+      applyTheme();
+    });
+
+    function tick() {
+      const d = new Date();
+      document.getElementById("clock").textContent =
+        String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    }
+
+    document.getElementById("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const raw = document.getElementById("q").value.trim();
+      if (!raw) return;
+      let target = raw;
+      if (!/^https?:\/\//i.test(raw)) {
+        if (/^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(raw) && !raw.includes(" ")) {
+          target = "https://" + raw;
+        } else {
+          target = engineSearchUrl(raw);
+        }
+      }
+      window.location.href = target;
+    });
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function draw() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.fillStyle = light ? "#f7f8fa" : "#000000";
+      ctx.fillRect(0, 0, w, h);
+      const cell = 18;
+      const cols = Math.ceil(w / cell) + 1;
+      const rows = Math.ceil(h / cell) + 1;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const v = (Math.sin(c * 0.24 + t) * Math.cos(r * 0.22 - t * 0.7) + Math.sin((c - r) * 0.14 + t * 0.5)) * 0.5;
+          const f = Math.max(0, (v - 0.12) * 1.15);
+          if (f <= 0.05) continue;
+          const sz = cell * (0.2 + f * 0.72);
+          ctx.fillStyle = light
+            ? `rgba(47,139,230,${Math.min(0.85, f * 0.72).toFixed(2)})`
+            : `rgba(92,176,255,${Math.min(0.9, f * 0.78).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(c * cell + cell * 0.5, r * cell + cell * 0.5, sz * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      t += 0.014;
+      requestAnimationFrame(draw);
+    }
+
+    applyTheme();
+    tick();
+    setInterval(tick, 15000);
+    resize();
+    window.addEventListener("resize", resize);
+    draw();
+  </script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Vein Shield and Blocker</title>
+  <link rel="icon" type="image/png" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="blocked.css">
+</head>
+<body>
+  <div class="v-grain"></div>
+  <div class="v-frame"></div>
+
+  <div class="blk-page">
+    <header class="blk-top">
+      <div class="blk-brand">
+        <img src="../icons/icon-48.png" alt="Vein" class="blk-mark">
+        <div>
+          <div class="v-eyebrow">VEIN / PROTECTION</div>
+          <h1>Shield and Blocker</h1>
+        </div>
+      </div>
+      <div class="blk-actions">
+        <button class="v-btn" id="btnNativeReport">PRIVACY SETTINGS</button>
+        <button class="v-btn v-btn-solid" id="btnSettings">SETTINGS</button>
+      </div>
+    </header>
+
+    <div class="blk-stats">
+      <div class="v-glass stat-card">
+        <div class="v-eyebrow">TRACKERS</div>
+        <div class="stat-val" id="statTracking">STRICT</div>
+      </div>
+      <div class="v-glass stat-card">
+        <div class="v-eyebrow">HTTPS-ONLY</div>
+        <div class="stat-val" id="statHttps">ON</div>
+      </div>
+      <div class="v-glass stat-card">
+        <div class="v-eyebrow">DNS-OVER-HTTPS</div>
+        <div class="stat-val" id="statDoh">ON</div>
+      </div>
+      <div class="v-glass stat-card">
+        <div class="v-eyebrow">BLOCKED EXTENSIONS</div>
+        <div class="stat-val" id="statBlocked">00</div>
+      </div>
+    </div>
+
+    <hr class="v-rule-dotted">
+
+    <section class="blk-section">
+      <div class="v-eyebrow">01 / TRACKING AND PRIVACY CONTROLS</div>
+      <div class="v-glass blk-group">
+        <div class="blk-row">
+          <div>
+            <div class="blk-title">Enhanced Tracking Protection</div>
+            <div class="blk-desc">Strict blocks cross-site trackers, cryptominers, and fingerprinters.</div>
+          </div>
+          <select id="optTracking" class="blk-select">
+            <option value="strict">Strict</option>
+            <option value="standard">Standard</option>
+          </select>
+        </div>
+        <div class="blk-row">
+          <div>
+            <div class="blk-title">HTTPS-Only Mode</div>
+            <div class="blk-desc">Enforce encrypted connections across all sites.</div>
+          </div>
+          <input type="checkbox" class="v-toggle" id="optHttpsOnly">
+        </div>
+        <div class="blk-row">
+          <div>
+            <div class="blk-title">DNS-over-HTTPS</div>
+            <div class="blk-desc">Route DNS lookups over encrypted HTTPS.</div>
+          </div>
+          <input type="checkbox" class="v-toggle" id="optDoh">
+        </div>
+        <div class="blk-row">
+          <div>
+            <div class="blk-title">Disable Telemetry</div>
+            <div class="blk-desc">Stop background telemetry and health uploads.</div>
+          </div>
+          <input type="checkbox" class="v-toggle" id="optTelemetry">
+        </div>
+      </div>
+    </section>
+
+    <section class="blk-section">
+      <div class="blk-sec-head">
+        <div class="v-eyebrow">02 / EXTENSION BLOCKER</div>
+        <span class="v-eyebrow" id="saveBadge">SYNCED</span>
+      </div>
+      <div class="blk-list" id="extList"></div>
+    </section>
+
+    <footer class="blk-foot v-eyebrow"><a href="https://expel.lol" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">made by expel.lol</a></footer>
+  </div>
+
+  <script src="../shared/api.js"></script>
+  <script src="blocked.js"></script>
+</body>
+</html>
