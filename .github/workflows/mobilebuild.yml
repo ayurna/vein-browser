@@ -1,0 +1,55 @@
+name: Build Vein Mobile
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "mobile/**"
+      - "assets/**"
+      - ".github/workflows/mobilebuild.yml"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Android APK
+        working-directory: mobile/android
+        run: gradle assembleRelease
+      - name: Rename APK
+        run: cp mobile/android/app/build/outputs/apk/release/app-release.apk mobile/Vein-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vein-Android-APK
+          path: mobile/Vein-Android.apk
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode Project
+        working-directory: mobile/ios
+        run: xcodegen generate
+      - name: Build Unsigned iOS Archive
+        working-directory: mobile/ios
+        run: |
+          xcodebuild -project Vein.xcodeproj -scheme Vein -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/Vein.app Payload/
+          zip -r ../Vein-iOS-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vein-iOS-IPA
+          path: mobile/Vein-iOS-unsigned.ipa
