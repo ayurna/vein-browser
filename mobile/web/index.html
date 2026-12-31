@@ -214,6 +214,59 @@
       font-weight: 600;
       font-size: 13px;
     }
+    .profile-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      background: var(--glass);
+      color: var(--fg);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .profile-pill img {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+    .m-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--fg);
+      font-size: 14px;
+    }
+    .em-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .em-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: transparent;
+      font-size: 17px;
+    }
+    .m-preview {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      overflow: hidden;
+    }
+    .m-preview img { width: 100%; height: 100%; object-fit: cover; }
   </style>
 </head>
 <body>
@@ -224,7 +277,10 @@
         <img src="icon.png" alt="Vein">
         <span>VEIN</span>
       </div>
-      <button class="pill" id="themeBtn" type="button">LIGHT</button>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="profile-pill" id="profileBtn" type="button">SPACE</button>
+        <button class="pill" id="themeBtn" type="button">LIGHT</button>
+      </div>
     </div>
 
     <div class="hero">
@@ -265,6 +321,31 @@
         <button type="button" class="eng-btn" data-engine="bing">Bing</button>
       </div>
       <button type="button" class="go-btn" id="setupDone">CONTINUE</button>
+    </div>
+  </div>
+  <div class="modal" id="profileModal" hidden>
+    <div class="modal-card">
+      <div class="m-preview" id="mPreview">⚡</div>
+      <h2>Set Space Profile</h2>
+      <p>Name your space and pick an emoji or photo from your gallery.</p>
+      <input id="mSpaceName" class="m-input" placeholder="Space name">
+      <input id="mSpaceEmoji" class="m-input" maxlength="8" placeholder="Emoji (optional)">
+      <div class="em-row" id="mEmojiRow">
+        <button type="button" class="em-btn">⚡</button>
+        <button type="button" class="em-btn">🚀</button>
+        <button type="button" class="em-btn">💻</button>
+        <button type="button" class="em-btn">📚</button>
+        <button type="button" class="em-btn">🎨</button>
+        <button type="button" class="em-btn">🔥</button>
+      </div>
+      <label class="pill" style="width:100%;text-align:center;cursor:pointer;">
+        Choose from Gallery / Folder
+        <input type="file" id="mSpaceFile" accept="image/*" hidden>
+      </label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;">
+        <button type="button" class="eng-btn" id="mProfileCancel">Cancel</button>
+        <button type="button" class="go-btn" id="mProfileSave">Save</button>
+      </div>
     </div>
   </div>
   <script>
@@ -317,7 +398,92 @@
     themeBtn.addEventListener("click", () => {
       light = !light;
       localStorage.setItem("veinMobileTheme", light ? "light" : "dark");
-      applyTheme();
+      function applyMobileProfile() {
+      const btn = document.getElementById("profileBtn");
+      const raw = localStorage.getItem("veinMobileProfile");
+      if (!btn) return;
+      if (!raw) {
+        btn.textContent = "SPACE";
+        return;
+      }
+      try {
+        const prof = JSON.parse(raw);
+        btn.replaceChildren();
+        if (prof.icon) {
+          const img = document.createElement("img");
+          img.src = prof.icon;
+          img.alt = "";
+          btn.appendChild(img);
+        }
+        const label = [prof.icon ? "" : (prof.emoji || ""), prof.name || "SPACE"].filter(Boolean).join(" ");
+        btn.appendChild(document.createTextNode(label));
+      } catch {}
+    }
+
+    const profileModal = document.getElementById("profileModal");
+    const mPreview = document.getElementById("mPreview");
+    const mSpaceName = document.getElementById("mSpaceName");
+    const mSpaceEmoji = document.getElementById("mSpaceEmoji");
+    const mSpaceFile = document.getElementById("mSpaceFile");
+    let mIconData = "";
+
+    function renderMPreview() {
+      mPreview.replaceChildren();
+      if (mIconData) {
+        const img = document.createElement("img");
+        img.src = mIconData;
+        img.alt = "";
+        mPreview.appendChild(img);
+      } else {
+        mPreview.textContent = mSpaceEmoji.value.trim() || "⚡";
+      }
+    }
+
+    document.getElementById("profileBtn").addEventListener("click", () => {
+      try {
+        const prof = JSON.parse(localStorage.getItem("veinMobileProfile") || "{}");
+        mSpaceName.value = prof.name || "";
+        mSpaceEmoji.value = prof.emoji || "";
+        mIconData = prof.icon || "";
+      } catch { mIconData = ""; }
+      renderMPreview();
+      profileModal.hidden = false;
+    });
+
+    document.getElementById("mEmojiRow").querySelectorAll(".em-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        mSpaceEmoji.value = b.textContent;
+        mIconData = "";
+        renderMPreview();
+      });
+    });
+
+    mSpaceEmoji.addEventListener("input", renderMPreview);
+    mSpaceFile.addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const fr = new FileReader();
+      fr.onload = () => {
+        mIconData = String(fr.result || "");
+        renderMPreview();
+      };
+      fr.readAsDataURL(f);
+      e.target.value = "";
+    });
+
+    document.getElementById("mProfileCancel").addEventListener("click", () => { profileModal.hidden = true; });
+    document.getElementById("mProfileSave").addEventListener("click", () => {
+      localStorage.setItem("veinMobileProfile", JSON.stringify({
+        name: mSpaceName.value.trim() || "SPACE",
+        emoji: mSpaceEmoji.value.trim(),
+        icon: mIconData
+      }));
+      applyMobileProfile();
+      profileModal.hidden = true;
+    });
+
+    applyMobileProfile();
+    applyTheme();
     });
 
     function tick() {
@@ -374,6 +540,91 @@
       requestAnimationFrame(draw);
     }
 
+    function applyMobileProfile() {
+      const btn = document.getElementById("profileBtn");
+      const raw = localStorage.getItem("veinMobileProfile");
+      if (!btn) return;
+      if (!raw) {
+        btn.textContent = "SPACE";
+        return;
+      }
+      try {
+        const prof = JSON.parse(raw);
+        btn.replaceChildren();
+        if (prof.icon) {
+          const img = document.createElement("img");
+          img.src = prof.icon;
+          img.alt = "";
+          btn.appendChild(img);
+        }
+        const label = [prof.icon ? "" : (prof.emoji || ""), prof.name || "SPACE"].filter(Boolean).join(" ");
+        btn.appendChild(document.createTextNode(label));
+      } catch {}
+    }
+
+    const profileModal = document.getElementById("profileModal");
+    const mPreview = document.getElementById("mPreview");
+    const mSpaceName = document.getElementById("mSpaceName");
+    const mSpaceEmoji = document.getElementById("mSpaceEmoji");
+    const mSpaceFile = document.getElementById("mSpaceFile");
+    let mIconData = "";
+
+    function renderMPreview() {
+      mPreview.replaceChildren();
+      if (mIconData) {
+        const img = document.createElement("img");
+        img.src = mIconData;
+        img.alt = "";
+        mPreview.appendChild(img);
+      } else {
+        mPreview.textContent = mSpaceEmoji.value.trim() || "⚡";
+      }
+    }
+
+    document.getElementById("profileBtn").addEventListener("click", () => {
+      try {
+        const prof = JSON.parse(localStorage.getItem("veinMobileProfile") || "{}");
+        mSpaceName.value = prof.name || "";
+        mSpaceEmoji.value = prof.emoji || "";
+        mIconData = prof.icon || "";
+      } catch { mIconData = ""; }
+      renderMPreview();
+      profileModal.hidden = false;
+    });
+
+    document.getElementById("mEmojiRow").querySelectorAll(".em-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        mSpaceEmoji.value = b.textContent;
+        mIconData = "";
+        renderMPreview();
+      });
+    });
+
+    mSpaceEmoji.addEventListener("input", renderMPreview);
+    mSpaceFile.addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const fr = new FileReader();
+      fr.onload = () => {
+        mIconData = String(fr.result || "");
+        renderMPreview();
+      };
+      fr.readAsDataURL(f);
+      e.target.value = "";
+    });
+
+    document.getElementById("mProfileCancel").addEventListener("click", () => { profileModal.hidden = true; });
+    document.getElementById("mProfileSave").addEventListener("click", () => {
+      localStorage.setItem("veinMobileProfile", JSON.stringify({
+        name: mSpaceName.value.trim() || "SPACE",
+        emoji: mSpaceEmoji.value.trim(),
+        icon: mIconData
+      }));
+      applyMobileProfile();
+      profileModal.hidden = true;
+    });
+
+    applyMobileProfile();
     applyTheme();
     tick();
     setInterval(tick, 15000);

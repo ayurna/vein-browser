@@ -22,22 +22,18 @@
         <button class="nav-link" id="navNotes">NOTES</button>
         <button class="nav-link" id="navPrism">PRISM</button>
         <button class="nav-link" id="navSplit">SPLIT</button>
-        <button class="nav-link" id="navSidebar">SIDEBAR</button>
         <button class="nav-link" id="navBlocked">SHIELD</button>
+        <button class="nav-link" id="navMods">MODS</button>
       </div>
 
       <div class="nav-center">
         <img src="../icons/icon-48.png" alt="Vein" class="brand-mark">
-        <div class="brand-stack">
-          <span>VEIN</span>
-          <span>BROWSER</span>
-        </div>
+        <span class="brand-name">VEIN</span>
       </div>
 
       <div class="nav-side nav-right">
-        <button class="nav-link" id="navMods">MODS</button>
-        <button class="nav-link" id="navExtensions">EXTENSIONS</button>
-        <button class="v-btn theme-pill" id="btnThemeToggle" title="Toggle Light / Dark theme">LIGHT</button>
+        <button class="v-btn mini-pill" id="btnCornerToggle" title="Switch box style: Curved, Round, or Box">CURVED</button>
+        <button class="v-btn mini-pill" id="btnThemeToggle" title="Toggle Light / Dark theme">LIGHT</button>
         <button class="v-btn v-btn-solid nav-cta" id="navSettings">SETTINGS</button>
       </div>
     </header>
@@ -52,14 +48,13 @@
 
     <main class="stage">
       <section class="hero">
-        <div class="hero-art-card v-glass" id="pfpHeroCard">
+        <div class="hero-art-card" id="pfpHeroCard">
           <img src="../icons/icon-256.png" alt="Vein" class="hero-pfp">
         </div>
 
-        <div class="v-eyebrow hero-eyebrow" id="statusLine">MADE FOR DEVELOPERS</div>
         <h1 class="hero-clock" id="heroClock">00:00</h1>
         <div class="hero-date" id="heroDate"></div>
-        <p class="hero-desc">Made for developers — fast multi-stream downloads with Prism, clean workspaces, and adaptive halftone themes.</p>
+        <div class="v-eyebrow hero-sub" id="statusLine">MADE FOR DEVELOPERS</div>
 
         <form class="cmd-box v-glass" id="searchForm">
           <span class="cmd-prompt">&gt;_</span>
@@ -67,28 +62,20 @@
             id="searchInput"
             type="text"
             autocomplete="off"
-            placeholder="Enter URL, search, or /mods /ext /shield /split /01 /02 /03"
+            placeholder="Search or enter URL..."
             autofocus
           >
           <button type="submit" class="v-btn v-btn-solid cmd-go">GO</button>
         </form>
       </section>
 
-      <hr class="v-rule-dotted">
-
       <section class="section">
         <div class="section-head">
-          <div>
-            <div class="v-eyebrow" id="wsCodeLabel">01 / WORKSPACE</div>
-            <h2 class="section-title" id="wsHeading">Index</h2>
-          </div>
-          <div class="ws-controls">
-            <div class="ws-bar" id="wsBar"></div>
-            <button class="v-btn" id="btnAddSite" type="button">+ PIN</button>
-          </div>
+          <div class="ws-bar" id="wsBar"></div>
+          <button class="v-btn mini-pill" id="btnAddSite" type="button">+ PIN</button>
         </div>
         <form class="pin-form v-glass" id="pinForm" hidden>
-          <input id="pinTitle" class="pin-input" type="text" placeholder="Site name (e.g. GitHub)" required>
+          <input id="pinTitle" class="pin-input" type="text" placeholder="Name" required>
           <input id="pinUrl" class="pin-input" type="text" placeholder="URL (e.g. github.com)" required>
           <button type="submit" class="v-btn v-btn-solid pin-act">ADD</button>
           <button type="button" class="v-btn pin-act" id="btnPinCancel">CANCEL</button>
@@ -96,72 +83,24 @@
         <div class="ess-grid" id="essGrid"></div>
       </section>
 
-      <hr class="v-rule-dotted">
-
-      <section class="section split-cols">
-        <div class="col-box v-glass">
-          <div class="col-head">
-            <span class="v-eyebrow" id="tabsLabel">02 / WORKSPACE TABS</span>
-            <span class="v-eyebrow" id="tabCount">00</span>
-          </div>
-          <div class="row-list" id="tabList"></div>
+      <section class="section tabs-strip v-glass">
+        <div class="col-head">
+          <span class="v-eyebrow" id="tabsLabel">OPEN TABS</span>
+          <span class="v-eyebrow" id="tabCount">00</span>
         </div>
-
-        <div class="col-box v-glass">
-          <div class="col-head">
-            <span class="v-eyebrow">03 / QUICK INDEX</span>
-            <button class="nav-link tiny" id="btnAllMods">ALL MODS</button>
-          </div>
-          <div class="row-list" id="quickLinks">
-            <button class="dir-row" data-page="settings/index.html#look">
-              <span class="dir-idx">A1</span>
-              <span class="dir-name">Look, Light and Dark Theme</span>
-              <span class="dir-act">OPEN</span>
-            </button>
-            <button class="dir-row" data-page="extensions/index.html">
-              <span class="dir-idx">A2</span>
-              <span class="dir-name">Extensions and Visual Mods</span>
-              <span class="dir-act">OPEN</span>
-            </button>
-            <button class="dir-row" data-page="blocked/index.html">
-              <span class="dir-idx">A3</span>
-              <span class="dir-name">Shield, Tracker and Extension Blocker</span>
-              <span class="dir-act">OPEN</span>
-            </button>
-            <button class="dir-row" data-page="split/index.html">
-              <span class="dir-idx">A4</span>
-              <span class="dir-name">Multi-Pane Split View</span>
-              <span class="dir-act">OPEN</span>
-            </button>
-            <button class="dir-row" data-page="prism/index.html">
-              <span class="dir-idx">A5</span>
-              <span class="dir-name">Prism Multi-Stream Download Accelerator</span>
-              <span class="dir-act">OPEN</span>
-            </button>
-            <button class="dir-row" data-page="notes/index.html">
-              <span class="dir-idx">A6</span>
-              <span class="dir-name">Developer Notes Scratchpad</span>
-              <span class="dir-act">OPEN</span>
-            </button>
-            <button class="dir-row" data-page="history/index.html">
-              <span class="dir-idx">A7</span>
-              <span class="dir-name">History and Session Restore</span>
-              <span class="dir-act">OPEN</span>
-            </button>
-            <button class="dir-row" data-page="settings/index.html#privacy">
-              <span class="dir-idx">A8</span>
-              <span class="dir-name">Privacy, Security and Backup</span>
-              <span class="dir-act">OPEN</span>
-            </button>
-          </div>
-        </div>
+        <div class="row-list" id="tabList"></div>
       </section>
     </main>
 
     <footer class="home-footer">
       <div class="footer-bar">
-        <span class="v-eyebrow">VEIN · MADE FOR DEVELOPERS</span>
-        <span class="v-eyebrow" id="footerMode">DARK HALFTONE</span>
+        <span class="v-eyebrow" id="footerMode">DARK</span>
+        <div class="foot-links">
+          <button class="nav-link tiny" data-page="extensions/index.html">EXT</button>
+          <button class="nav-link tiny" data-page="history/index.html">HIST</button>
+          <button class="nav-link tiny" data-page="help/index.html">HELP</button>
+          <button class="nav-link tiny" data-page="about/index.html">ABOUT</button>
+        </div>
         <a class="footer-org" href="https://expel.lol" target="_blank" rel="noopener noreferrer">expel llp</a>
       </div>
     </footer>
@@ -171,8 +110,8 @@
     <div class="onboard-card v-glass">
       <img src="../icons/icon-128.png" alt="Vein" class="onboard-icon">
       <div class="v-eyebrow">WELCOME TO VEIN</div>
-      <h2>Choose your search engine</h2>
-      <p class="onboard-sub">Pick your default search engine and theme. You can change both anytime in Settings.</p>
+      <h2>Choose your setup</h2>
+      <p class="onboard-sub">Pick your search engine, theme, and box style. Change anytime in Settings.</p>
       <div class="engine-grid" id="onboardEngines">
         <button type="button" class="eng-opt active" data-engine="duckduckgo">DuckDuckGo</button>
         <button type="button" class="eng-opt" data-engine="google">Google</button>
@@ -182,8 +121,13 @@
         <button type="button" class="eng-opt" data-engine="bing">Bing</button>
       </div>
       <div class="theme-pick-row">
-        <button type="button" class="eng-opt theme-opt" data-theme="obsidian-glass">Dark Theme</button>
-        <button type="button" class="eng-opt theme-opt" data-theme="paper-light">Light Theme</button>
+        <button type="button" class="eng-opt theme-opt" data-theme="obsidian-glass">Dark</button>
+        <button type="button" class="eng-opt theme-opt" data-theme="paper-light">Light</button>
+      </div>
+      <div class="corner-pick-row">
+        <button type="button" class="eng-opt corner-opt" data-box="soft">Curved</button>
+        <button type="button" class="eng-opt corner-opt" data-box="round">Round</button>
+        <button type="button" class="eng-opt corner-opt" data-box="sharp">Box</button>
       </div>
       <button type="button" class="v-btn v-btn-solid onboard-go" id="btnFinishOnboard">CONTINUE</button>
     </div>

@@ -24,11 +24,13 @@
   }
 
   function applyLocalMode() {
-    const light = Boolean(state && state.settings.appearance.theme_preset === "paper-light");
+    const light = Boolean(state && VeinAPI.isLightAppearance(state.settings.appearance));
+    const preset = state ? VeinAPI.resolveThemePreset(state.settings.appearance) : "obsidian-glass";
     document.body.classList.toggle("mode-light", light);
+    document.body.classList.toggle("mode-dark", !light);
     document.getElementById("btnQuickLightDark").textContent = light ? "Switch to Dark" : "Switch to Light";
     document.querySelectorAll(".art-card").forEach((c) => {
-      c.classList.toggle("active", c.dataset.preset === state.settings.appearance.theme_preset);
+      c.classList.toggle("active", c.dataset.preset === preset);
     });
   }
 
@@ -56,7 +58,9 @@
     });
 
     document.getElementById("btnQuickLightDark").addEventListener("click", async () => {
-      state.settings.appearance.theme_preset = state.settings.appearance.theme_preset === "paper-light" ? "obsidian-glass" : "paper-light";
+      const next = VeinAPI.isLightAppearance(state.settings.appearance) ? "obsidian-glass" : "paper-light";
+      state.settings.appearance.theme_preset = next;
+      state.settings.appearance.theme_mode = next === "paper-light" ? "light" : "dark";
       applyLocalMode();
       renderPresets();
       await persist("Theme switched");
@@ -65,6 +69,7 @@
     document.querySelectorAll(".art-card").forEach((card) => {
       card.addEventListener("click", async () => {
         state.settings.appearance.theme_preset = card.dataset.preset;
+        state.settings.appearance.theme_mode = card.dataset.preset === "paper-light" ? "light" : "dark";
         applyLocalMode();
         renderPresets();
         await persist("Halftone theme applied");
@@ -100,6 +105,7 @@
       b.innerHTML = `<div class="preset-swatch" style="background:${p.swatch}"></div><div class="preset-name">${p.name}</div>`;
       b.addEventListener("click", async () => {
         state.settings.appearance.theme_preset = p.id;
+        state.settings.appearance.theme_mode = p.id === "paper-light" ? "light" : "dark";
         applyLocalMode();
         renderPresets();
         await persist("Theme applied");
@@ -137,6 +143,7 @@
     document.getElementById("optBackdrop").value = s.appearance.glass_backdrop;
     document.getElementById("optOpacity").value = s.appearance.glass_opacity;
     document.getElementById("valOpacity").textContent = s.appearance.glass_opacity;
+    document.getElementById("optBoxStyle").value = s.appearance.box_style || "soft";
     document.getElementById("optRadius").value = s.appearance.window_radius;
     document.getElementById("valRadius").textContent = s.appearance.window_radius;
     document.getElementById("optSidebarSide").value = s.appearance.sidebar_side;
@@ -145,6 +152,16 @@
     document.getElementById("optCompactMode").checked = Boolean(s.appearance.compact_mode);
     document.getElementById("optFloatingUrl").checked = Boolean(s.appearance.floating_urlbar);
     document.getElementById("optFrameBorder").checked = Boolean(s.appearance.frame_border);
+    document.getElementById("optBgUrl").value = s.appearance.background_url || "";
+    document.getElementById("optBgFit").value = s.appearance.background_fit || "cover";
+    document.getElementById("optBgBlur").value = typeof s.appearance.background_blur === "number" ? s.appearance.background_blur : 0;
+    document.getElementById("valBgBlur").textContent = document.getElementById("optBgBlur").value;
+    document.getElementById("optBgDim").value = typeof s.appearance.background_dim === "number" ? s.appearance.background_dim : 38;
+    document.getElementById("valBgDim").textContent = document.getElementById("optBgDim").value;
+    document.getElementById("optBgOnSidebar").checked = s.appearance.background_on_sidebar !== false;
+    document.getElementById("optCustomCss").value = s.appearance.custom_css || "";
+    document.getElementById("bgStatusDesc").textContent = s.appearance.background_url ? `Active: ${s.appearance.background_url}` : "Upload a local PNG, JPG, WebP, or GIF, or paste an image / moz-extension:// URL.";
+    renderCustomUiPacks();
 
     document.getElementById("optVerticalTabs").checked = Boolean(s.tabs.vertical_tabs);
     document.getElementById("optSplitView").checked = Boolean(s.tabs.split_view_enabled);
@@ -184,6 +201,7 @@
     s.appearance.glass_backdrop = document.getElementById("optBackdrop").value;
     s.appearance.glass_opacity = Number(document.getElementById("optOpacity").value);
     document.getElementById("valOpacity").textContent = s.appearance.glass_opacity;
+    s.appearance.box_style = document.getElementById("optBoxStyle").value;
     s.appearance.window_radius = Number(document.getElementById("optRadius").value);
     document.getElementById("valRadius").textContent = s.appearance.window_radius;
     s.appearance.sidebar_side = document.getElementById("optSidebarSide").value;
@@ -192,6 +210,13 @@
     s.appearance.compact_mode = document.getElementById("optCompactMode").checked;
     s.appearance.floating_urlbar = document.getElementById("optFloatingUrl").checked;
     s.appearance.frame_border = document.getElementById("optFrameBorder").checked;
+    s.appearance.background_fit = document.getElementById("optBgFit").value;
+    s.appearance.background_blur = Number(document.getElementById("optBgBlur").value);
+    document.getElementById("valBgBlur").textContent = s.appearance.background_blur;
+    s.appearance.background_dim = Number(document.getElementById("optBgDim").value);
+    document.getElementById("valBgDim").textContent = s.appearance.background_dim;
+    s.appearance.background_on_sidebar = document.getElementById("optBgOnSidebar").checked;
+    s.appearance.custom_css = document.getElementById("optCustomCss").value;
 
     s.tabs.vertical_tabs = document.getElementById("optVerticalTabs").checked;
     s.tabs.split_view_enabled = document.getElementById("optSplitView").checked;
@@ -308,14 +333,200 @@
     });
   }
 
+  function renderCustomUiPacks() {
+    const listEl = document.getElementById("customUiPackList");
+    if (!listEl || !state || !state.settings) return;
+    const packs = state.settings.appearance.custom_ui_packs || [];
+    listEl.innerHTML = "";
+    packs.forEach((p, idx) => {
+      const row = document.createElement("div");
+      row.className = "setting-row";
+      const copy = document.createElement("div");
+      copy.className = "setting-copy";
+      const title = document.createElement("div");
+      title.className = "setting-title";
+      title.textContent = p.name || `UI Pack ${idx + 1}`;
+      const desc = document.createElement("div");
+      desc.className = "setting-desc";
+      desc.textContent = `${(p.css || "").length} chars of custom CSS`;
+      copy.appendChild(title);
+      copy.appendChild(desc);
+
+      const right = document.createElement("div");
+      right.style.cssText = "display:flex;align-items:center;gap:10px;";
+      const tog = document.createElement("input");
+      tog.type = "checkbox";
+      tog.className = "moz-toggle";
+      tog.checked = Boolean(p.enabled);
+      tog.addEventListener("change", async () => {
+        p.enabled = tog.checked;
+        VeinAPI.applyTheme(state.settings.appearance);
+        await persist(`${p.name} ${tog.checked ? "enabled" : "disabled"}.`);
+      });
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "moz-button";
+      del.textContent = "Remove";
+      del.addEventListener("click", async () => {
+        state.settings.appearance.custom_ui_packs.splice(idx, 1);
+        renderCustomUiPacks();
+        VeinAPI.applyTheme(state.settings.appearance);
+        await persist("UI pack removed.");
+      });
+      right.appendChild(tog);
+      right.appendChild(del);
+      row.appendChild(copy);
+      row.appendChild(right);
+      listEl.appendChild(row);
+    });
+  }
+
   function bindInputs() {
     document.querySelectorAll("input, select").forEach((el) => {
-      if (el.id === "prefSearch" || el.id === "fileImport") return;
+      if (["prefSearch", "fileImport", "optBgFile", "optBgUrl", "optUiPackFile", "newUiPackName"].includes(el.id)) return;
+      if (el.id === "optBoxStyle") {
+        el.addEventListener("change", () => {
+          const style = el.value;
+          const r = style === "sharp" ? 0 : (style === "round" ? 22 : 14);
+          document.getElementById("optRadius").value = r;
+          document.getElementById("valRadius").textContent = r;
+          persist("Box style updated.");
+        });
+        return;
+      }
       el.addEventListener("change", () => persist());
       if (el.type === "range") {
         el.addEventListener("input", () => readForm());
       }
     });
+
+    const optBgFile = document.getElementById("optBgFile");
+    if (optBgFile) {
+      optBgFile.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const out = await VeinAPI.uploadBackground(file);
+          if (out && out.settings) {
+            state.settings = out.settings;
+            fillForm();
+            VeinAPI.applyTheme(state.settings.appearance);
+            flash("Custom background uploaded.");
+          }
+        } catch {
+          flash("Could not upload background.");
+        }
+        e.target.value = "";
+      });
+    }
+
+    const btnClearBg = document.getElementById("btnClearBg");
+    if (btnClearBg) {
+      btnClearBg.addEventListener("click", async () => {
+        try {
+          const out = await VeinAPI.clearBackground();
+          if (out && out.settings) state.settings = out.settings;
+          else {
+            state.settings.appearance.background_url = "";
+            state.settings.appearance.background_file = "";
+          }
+          fillForm();
+          VeinAPI.applyTheme(state.settings.appearance);
+          flash("Custom background cleared.");
+        } catch {
+          flash("Rust core offline.");
+        }
+      });
+    }
+
+    const btnApplyBgUrl = document.getElementById("btnApplyBgUrl");
+    if (btnApplyBgUrl) {
+      btnApplyBgUrl.addEventListener("click", async () => {
+        const val = document.getElementById("optBgUrl").value.trim();
+        state.settings.appearance.background_url = val;
+        if (!val) state.settings.appearance.background_file = "";
+        VeinAPI.applyTheme(state.settings.appearance);
+        await persist(val ? "Background URL applied." : "Background cleared.");
+        document.getElementById("bgStatusDesc").textContent = val ? `Active: ${val}` : "Upload a local PNG, JPG, WebP, or GIF, or paste an image / moz-extension:// URL.";
+      });
+    }
+
+    const btnApplyCustomCss = document.getElementById("btnApplyCustomCss");
+    if (btnApplyCustomCss) {
+      btnApplyCustomCss.addEventListener("click", async () => {
+        state.settings.appearance.custom_css = document.getElementById("optCustomCss").value;
+        VeinAPI.applyTheme(state.settings.appearance);
+        await persist("Custom CSS applied.");
+      });
+    }
+
+    const btnAddUiPack = document.getElementById("btnAddUiPack");
+    if (btnAddUiPack) {
+      btnAddUiPack.addEventListener("click", async () => {
+        const nm = document.getElementById("newUiPackName").value.trim() || "Custom UI";
+        const css = document.getElementById("newUiPackCss").value;
+        if (!css.trim()) {
+          flash("Paste CSS rules first.");
+          return;
+        }
+        state.settings.appearance.custom_ui_packs = state.settings.appearance.custom_ui_packs || [];
+        state.settings.appearance.custom_ui_packs.push({ id: `ui-${Date.now()}`, name: nm, css, enabled: true });
+        document.getElementById("newUiPackName").value = "";
+        document.getElementById("newUiPackCss").value = "";
+        renderCustomUiPacks();
+        VeinAPI.applyTheme(state.settings.appearance);
+        await persist(`Added UI pack "${nm}".`);
+      });
+    }
+
+    const optUiPackFile = document.getElementById("optUiPackFile");
+    if (optUiPackFile) {
+      optUiPackFile.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const pack = await VeinAPI.parseUiPackFile(file);
+          state.settings.appearance.custom_ui_packs = state.settings.appearance.custom_ui_packs || [];
+          state.settings.appearance.custom_ui_packs.push({ id: `ui-${Date.now()}`, name: pack.name, css: pack.css, enabled: true });
+          if (pack.background_url !== null) state.settings.appearance.background_url = pack.background_url;
+          if (pack.glass_opacity !== null) state.settings.appearance.glass_opacity = pack.glass_opacity;
+          if (pack.box_style) state.settings.appearance.box_style = pack.box_style;
+          if (pack.theme_preset) state.settings.appearance.theme_preset = pack.theme_preset;
+          fillForm();
+          VeinAPI.applyTheme(state.settings.appearance);
+          await persist(`Imported UI pack "${pack.name}".`);
+        } catch {
+          flash("Could not parse UI pack file.");
+        }
+        e.target.value = "";
+      });
+    }
+
+    const btnExportUiPack = document.getElementById("btnExportUiPack");
+    if (btnExportUiPack) {
+      btnExportUiPack.addEventListener("click", () => {
+        const ap = state.settings.appearance;
+        const pack = {
+          name: "Vein Custom UI",
+          theme_preset: ap.theme_preset,
+          box_style: ap.box_style,
+          glass_opacity: ap.glass_opacity,
+          background_url: ap.background_url,
+          css: [
+            ...(ap.custom_ui_packs || []).filter((p) => p.enabled).map((p) => p.css),
+            ap.custom_css || ""
+          ].filter(Boolean).join("\n")
+        };
+        const blob = new Blob([JSON.stringify(pack, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "vein-ui-pack.json";
+        a.click();
+        URL.revokeObjectURL(url);
+        flash("Exported vein-ui-pack.json.");
+      });
+    }
 
     document.getElementById("btnSetDefault").addEventListener("click", async () => {
       try {
@@ -353,6 +564,31 @@
       renderWorkspaces();
       flash("Workspace created.");
     });
+
+    const btnVaultBackup = document.getElementById("btnVaultBackup");
+    const btnVaultRestore = document.getElementById("btnVaultRestore");
+    if (btnVaultBackup) {
+      btnVaultBackup.addEventListener("click", async () => {
+        try {
+          const data = await (await fetch(`${VeinAPI.API_BASE}/api/vault/backup`, { method: "POST" })).json();
+          flash(data.message || data.error || "Vault saved.");
+          await refreshVaultStatus();
+        } catch {
+          flash("Rust core offline.");
+        }
+      });
+    }
+    if (btnVaultRestore) {
+      btnVaultRestore.addEventListener("click", async () => {
+        try {
+          const data = await (await fetch(`${VeinAPI.API_BASE}/api/vault/restore`, { method: "POST" })).json();
+          flash(data.message || data.error || "Vault restored.");
+          await refreshVaultStatus();
+        } catch {
+          flash("Rust core offline.");
+        }
+      });
+    }
 
     document.getElementById("btnExport").addEventListener("click", async () => {
       const data = await VeinAPI.exportProfile();
@@ -407,6 +643,18 @@
     }
   }
 
+  async function refreshVaultStatus() {
+    const desc = document.getElementById("vaultStatusDesc");
+    if (!desc) return;
+    try {
+      const v = await (await fetch(`${VeinAPI.API_BASE}/api/vault/status`)).json();
+      if (v && v.ok) {
+        const when = v.last_backup > 0 ? new Date(v.last_backup * 1000).toLocaleString() : "not saved yet";
+        desc.textContent = `${v.files_count} encrypted file(s) in ${v.vault_path} (last saved: ${when}).`;
+      }
+    } catch {}
+  }
+
   async function refreshPlatformDefault() {
     try {
       const plat = await (await fetch(`${VeinAPI.API_BASE}/api/system/platform`)).json();
@@ -428,6 +676,14 @@
     renderShortcuts();
     bindInputs();
     await refreshPlatformDefault();
+    await refreshVaultStatus();
+    window.addEventListener("vein:theme-applied", (ev) => {
+      if (ev && ev.detail && ev.detail.settings) {
+        state = ev.detail;
+        applyLocalMode();
+        renderPresets();
+      }
+    });
     window.addEventListener("focus", refreshPlatformDefault);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) refreshPlatformDefault();

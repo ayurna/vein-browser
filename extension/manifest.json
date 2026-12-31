@@ -50,15 +50,26 @@
     "scripting",
     "contextMenus",
     "downloads",
-    "sessions"
+    "sessions",
+    "declarativeNetRequest",
+    "declarativeNetRequestFeedback"
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "vein-adblock",
+        "enabled": true,
+        "path": "rules/adblock.json"
+      }
+    ]
+  },
   "host_permissions": [
     "<all_urls>"
   ],
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["content/themesync.js"],
+      "js": ["content/adblock.js", "content/themesync.js"],
       "run_at": "document_start"
     },
     {

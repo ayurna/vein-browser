@@ -17,84 +17,71 @@ pub fn generate_user_chrome(store: &VeinStore) -> String {
     let frosted_menus = mod_enabled(store, "frosted-menus");
     let dim_inactive = mod_enabled(store, "dim-inactive");
 
-    let radius = a.window_radius.min(18);
+    let radius = match a.box_style.as_str() {
+        "sharp" => 0,
+        "round" => a.window_radius.max(18).min(24),
+        _ => a.window_radius.min(24),
+    };
+    let ui_radius = if radius == 0 { 0 } else { (radius / 2 + 2).min(12) };
     let pad = if rounded_frame { a.content_padding.min(14) } else { 0 };
     let sb_width = a.sidebar_width.clamp(180, 360);
+    let alpha = if a.glass_backdrop == "none" {
+        1.0
+    } else {
+        (a.glass_opacity.clamp(15, 100) as f32) / 100.0
+    };
+    let dark_panel = format!("rgba(8, 10, 15, {:.2})", alpha);
+    let dark_base = format!("rgba(7, 9, 13, {:.2})", alpha);
+    let light_panel = format!("rgba(255, 255, 255, {:.2})", alpha);
+    let light_base = format!("rgba(247, 248, 250, {:.2})", alpha);
+    let sb_pct = if a.glass_backdrop == "none" {
+        100
+    } else {
+        (a.glass_opacity.clamp(12, 100) as f32 * 0.42).round().clamp(10.0, 58.0) as u32
+    };
+    let dark_sb = format!("rgba(8, 10, 15, {:.2})", (sb_pct as f32) / 100.0);
+    let light_sb = format!("rgba(255, 255, 255, {:.2})", (sb_pct as f32) / 100.0);
+    let is_light_start = a.theme_mode == "light" || (a.theme_mode != "dark" && a.theme_preset == "paper-light");
+    let (init_base, init_panel, init_sb, init_field, init_drop, init_fg, init_muted, init_line, init_hover, init_sel, init_accent, init_accent_h, init_inv) = if is_light_start {
+        (light_base.as_str(), light_panel.as_str(), light_sb.as_str(), "#eceff5", "#ffffff", "#0a0c10", "rgba(10, 12, 16, 0.74)", "rgba(10, 12, 16, 0.18)", "rgba(47, 139, 230, 0.12)", "rgba(47, 139, 230, 0.22)", "#2f8be6", "#2174c9", "#ffffff")
+    } else {
+        (dark_base.as_str(), dark_panel.as_str(), dark_sb.as_str(), "#12161e", "#0d1017", "#f5f8ff", "rgba(240, 245, 255, 0.78)", "rgba(255, 255, 255, 0.18)", "rgba(92, 176, 255, 0.16)", "rgba(92, 176, 255, 0.28)", "#5cb0ff", "#85c5ff", "#04101e")
+    };
+    let custom_grad = String::new();
 
     let mut css = format!(
         r#":root {{
   --vein-radius: {radius}px;
+  --vein-ui-radius: {ui_radius}px;
   --vein-pad: {pad}px;
   --vein-sidebar-w: {sb_width}px;
-  --vein-bg-base: #07090d;
-  --vein-bg-glass: #07090d;
-  --vein-panel: #080a0f;
-  --vein-field: #12161e;
-  --vein-url-drop: #0d1017;
-  --vein-fg: #f5f8ff;
-  --vein-fg-muted: rgba(240, 245, 255, 0.78);
-  --vein-line: rgba(255, 255, 255, 0.18);
-  --vein-hover: rgba(92, 176, 255, 0.16);
-  --vein-sel: rgba(92, 176, 255, 0.28);
-  --vein-accent: #5cb0ff;
-  --vein-accent-hover: #85c5ff;
-  --vein-inv-fg: #04101e;
-}}
-
-@media (prefers-color-scheme: light) {{
-  :root {{
-    --vein-bg-base: #ffffff;
-    --vein-bg-glass: #ffffff;
-    --vein-panel: #ffffff;
-    --vein-field: #f2f4f8;
-    --vein-url-drop: #ffffff;
-    --vein-fg: #0a0c10;
-    --vein-fg-muted: rgba(10, 12, 16, 0.72);
-    --vein-line: rgba(10, 12, 16, 0.18);
-    --vein-hover: rgba(47, 139, 230, 0.10);
-    --vein-sel: rgba(47, 139, 230, 0.20);
-    --vein-accent: #2f8be6;
-    --vein-accent-hover: #2174c9;
-    --vein-inv-fg: #ffffff;
-  }}
+  --vein-bg-base: {init_base};
+  --vein-bg-glass: {init_base};
+  --vein-panel: {init_panel};
+  --vein-sb-glass: {init_sb};
+  --vein-field: {init_field};
+  --vein-url-drop: {init_drop};
+  --vein-fg: {init_fg};
+  --vein-fg-muted: {init_muted};
+  --vein-line: {init_line};
+  --vein-hover: {init_hover};
+  --vein-sel: {init_sel};
+  --vein-accent: {init_accent};
+  --vein-accent-hover: {init_accent_h};
+  --vein-inv-fg: {init_inv};
 }}
 
 :root {{
-  --toolbar-bgcolor: var(--vein-panel) !important;
-  --lwt-accent-color: var(--vein-panel) !important;
-  --lwt-text-color: var(--vein-fg) !important;
-  --toolbar-color: var(--vein-fg) !important;
-  --toolbar-field-background-color: var(--vein-field) !important;
-  --toolbar-field-color: var(--vein-fg) !important;
-  --toolbar-field-focus-background-color: var(--vein-panel) !important;
-  --toolbar-field-focus-color: var(--vein-fg) !important;
-  --toolbar-field-border-color: var(--vein-line) !important;
-  --toolbar-field-focus-border-color: var(--vein-accent) !important;
-  --arrowpanel-background: var(--vein-panel) !important;
-  --arrowpanel-color: var(--vein-fg) !important;
-  --arrowpanel-border-color: var(--vein-line) !important;
-  --tab-selected-bgcolor: var(--vein-sel) !important;
-  --tabpanel-background-color: var(--vein-bg-base) !important;
   --chrome-content-separator-color: var(--vein-line) !important;
-  --sidebar-background-color: var(--vein-panel) !important;
-  --sidebar-text-color: var(--vein-fg) !important;
-  --sidebar-border-color: var(--vein-line) !important;
-  --text-color: var(--vein-fg) !important;
-  --text-color-deemphasized: var(--vein-fg-muted) !important;
-  --background-color-canvas: var(--vein-bg-base) !important;
-  --background-color-box: var(--vein-panel) !important;
-  --in-content-page-background: var(--vein-bg-base) !important;
-  --in-content-box-background: var(--vein-panel) !important;
-  --in-content-page-color: var(--vein-fg) !important;
-  --panel-background: var(--vein-panel) !important;
-  --panel-color: var(--vein-fg) !important;
   --focus-outline-color: var(--vein-accent) !important;
   --color-accent-primary: var(--vein-accent) !important;
   --color-accent-primary-hover: var(--vein-accent-hover) !important;
 }}
 
 #sidebar-box,
+#sidebar-container,
 #sidebar-main,
+sidebar-main,
 #sidebar,
 #sidebar-header,
 #navigator-toolbox,
@@ -102,26 +89,47 @@ pub fn generate_user_chrome(store: &VeinStore) -> String {
 #vertical-tabs,
 sidebar-panel-customize,
 sidebar-panel-header,
-.tools-and-extensions,
-moz-checkbox,
-moz-button {{
-  color: var(--vein-fg) !important;
-  --text-color: var(--vein-fg) !important;
-  --text-color-deemphasized: var(--vein-fg-muted) !important;
-  --sidebar-text-color: var(--vein-fg) !important;
-  --sidebar-background-color: var(--vein-panel) !important;
-  --background-color-box: var(--vein-panel) !important;
-  --background-color-canvas: var(--vein-bg-base) !important;
+.tools-and-extensions {{
+  --text-color: var(--sidebar-text-color, var(--lwt-text-color, var(--vein-fg)));
+  --text-color-deemphasized: var(--vein-fg-muted);
 }}
 
+#sidebar-container {{
+  background-color: color-mix(in srgb, var(--sidebar-background-color, var(--lwt-accent-color, var(--vein-panel))) {sb_pct}%, transparent) !important;
+  border-right: 1px solid var(--vein-line) !important;
+}}
+
+sidebar-main,
+#sidebar-main {{
+  --sidebar-background-color: transparent !important;
+  --background-color-canvas: transparent !important;
+  background: transparent !important;
+}}
+
+#sidebar-box {{
+  background-color: color-mix(in srgb, var(--sidebar-background-color, var(--lwt-accent-color, var(--vein-panel))) {sb_pct}%, transparent) !important;
+}}
+
+#sidebar-header {{
+  background-color: transparent !important;
+}}
+
+#sidebar-container moz-button,
+#sidebar-container toolbarbutton,
+sidebar-main moz-button,
+sidebar-main toolbarbutton,
 #sidebar-main moz-button,
+#sidebar-main toolbarbutton,
+#vertical-tabs-newtab-button,
+#tabs-newtab-button,
+.tools-and-extensions moz-button,
 #sidebar-box label,
 #sidebar-box h1,
 #sidebar-box h2,
 #sidebar-box h3,
 #sidebar-box span,
 #sidebar-header * {{
-  color: var(--vein-fg) !important;
+  color: var(--sidebar-text-color, var(--lwt-text-color, var(--vein-fg))) !important;
 }}
 
 #sidebar-box a[href*="preferences"],
@@ -232,9 +240,9 @@ a[data-l10n-id="sidebar-customize-firefox-settings"]::after {{
 .urlbarView-body-inner,
 .urlbarView-body-outer,
 #PopupSearchAutoComplete {{
-  background-color: var(--vein-url-drop) !important;
-  color: var(--vein-fg) !important;
-  border-color: var(--vein-line) !important;
+  background-color: var(--arrowpanel-background, var(--vein-url-drop)) !important;
+  color: var(--arrowpanel-color, var(--lwt-text-color, var(--vein-fg))) !important;
+  border-color: var(--arrowpanel-border-color, var(--vein-line)) !important;
 }}
 
 .urlbarView-row-inner,
@@ -242,12 +250,12 @@ a[data-l10n-id="sidebar-customize-firefox-settings"]::after {{
 .urlbarView-url,
 .urlbarView-action,
 .search-one-offs {{
-  color: var(--vein-fg) !important;
+  color: var(--arrowpanel-color, var(--lwt-text-color, var(--vein-fg))) !important;
 }}
 
 .search-one-offs {{
-  background-color: var(--vein-panel) !important;
-  border-top: 1px solid var(--vein-line) !important;
+  background-color: var(--arrowpanel-background, var(--vein-panel)) !important;
+  border-top: 1px solid var(--arrowpanel-border-color, var(--vein-line)) !important;
 }}
 
 .urlbarView-row[selected] {{
@@ -387,26 +395,24 @@ button[view="viewTabsSidebar"],
   margin: 0 6px var(--vein-pad) 4px !important;
   overflow: hidden !important;
   border: 1px solid var(--vein-line) !important;
-  background: var(--vein-panel) !important;
-  color: var(--vein-fg) !important;
+  background-color: color-mix(in srgb, var(--sidebar-background-color, var(--lwt-accent-color, var(--vein-panel))) {sb_pct}%, transparent) !important;
+  color: var(--sidebar-text-color, var(--lwt-text-color, var(--vein-fg))) !important;
   box-shadow: none !important;
 }}
 
-#sidebar-main {{
-  background: var(--vein-panel) !important;
-  border-right: 1px solid var(--vein-line) !important;
-  padding: 4px 4px 8px 6px !important;
+#sidebar-container {{
+  padding: 4px 4px 6px 6px !important;
 }}
 
 #navigator-toolbox {{
-  background: var(--vein-panel) !important;
+  background-color: color-mix(in srgb, var(--toolbar-bgcolor, var(--lwt-accent-color, var(--vein-panel))) {sb_pct}%, transparent) !important;
   border-bottom: 1px solid var(--vein-line) !important;
   padding: 4px 6px 2px 6px !important;
 }}
 
 #sidebar-header {{
-  background: var(--vein-panel) !important;
-  color: var(--vein-fg) !important;
+  background-color: transparent !important;
+  color: var(--sidebar-text-color, var(--lwt-text-color, var(--vein-fg))) !important;
   border-bottom: 1px solid var(--vein-line) !important;
   padding: 6px 10px !important;
   font-size: 11px !important;
@@ -426,10 +432,9 @@ button[view="viewTabsSidebar"],
 #urlbar-input-container,
 .urlbar-background {{
   background-image: none !important;
-  background-color: var(--vein-field) !important;
-  background: var(--vein-field) !important;
+  background-color: var(--toolbar-field-background-color, var(--vein-field)) !important;
   box-shadow: none !important;
-  color: var(--vein-fg) !important;
+  color: var(--toolbar-field-color, var(--lwt-text-color, var(--vein-fg))) !important;
 }}
 
 #urlbar-background::before,
@@ -446,26 +451,28 @@ button[view="viewTabsSidebar"],
 #urlbar-input::placeholder,
 #identity-box,
 #page-action-buttons {{
-  color: var(--vein-fg) !important;
+  color: var(--toolbar-field-color, var(--lwt-text-color, var(--vein-fg))) !important;
 }}
 
 #urlbar:hover > #urlbar-background,
 #urlbar:hover > .urlbar-background {{
   background-image: none !important;
-  background: var(--vein-field) !important;
-  border-color: var(--vein-fg-muted) !important;
+  background-color: var(--toolbar-field-background-color, var(--vein-field)) !important;
+  border-color: var(--toolbar-field-focus-border-color, var(--vein-accent)) !important;
 }}
 
 #urlbar[focused="true"] > #urlbar-background,
 #urlbar[focused="true"] > .urlbar-background {{
   background-image: none !important;
-  background: var(--vein-panel) !important;
-  border-color: var(--vein-accent) !important;
+  background-color: var(--toolbar-field-focus-background-color, var(--vein-panel)) !important;
+  border-color: var(--toolbar-field-focus-border-color, var(--vein-accent)) !important;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.25) !important;
 }}
 
 .tab-icon-image[src^="chrome://branding"],
 .tab-icon-image[src="chrome://browser/skin/window.svg"],
+.tab-icon-image[src^="chrome://activity-stream"],
+.tab-icon-image[src^="resource://newtab"],
 .tab-icon-image[src*="firefox"],
 .tab-icon-image[src*="newtab"],
 .tabbrowser-tab[label="New Tab"] .tab-icon-image,
@@ -477,7 +484,7 @@ button[view="viewTabsSidebar"],
 
 #titlebar-buttonbox .titlebar-button {{
   transition: background-color 140ms ease !important;
-  color: var(--vein-fg) !important;
+  color: var(--toolbar-color, var(--lwt-text-color, var(--vein-fg))) !important;
 }}
 
 #urlbar-container {{
@@ -486,11 +493,19 @@ button[view="viewTabsSidebar"],
 }}
 
 #main-window {{
-  background: var(--vein-bg-base) !important;
-  color: var(--vein-fg) !important;
+  background: transparent !important;
+  color: var(--lwt-text-color, var(--vein-fg)) !important;
 }}
 
 #browser {{
+  background-color: transparent !important;
+  border: none !important;
+}}
+
+#appcontent,
+#tabbrowser-tabbox,
+#tabbrowser-tabpanels,
+browser[type="content"] {{
   background-color: var(--vein-bg-base) !important;
   border: none !important;
 }}
@@ -501,7 +516,7 @@ button[view="viewTabsSidebar"],
   box-shadow: none !important;
   min-height: 38px !important;
   padding-inline: 6px !important;
-  color: var(--vein-fg) !important;
+  color: var(--toolbar-color, var(--lwt-text-color, var(--vein-fg))) !important;
 }}
 
 #main-window[tabsintitlebar] #TabsToolbar:not([customizing]),
@@ -512,7 +527,7 @@ button[view="viewTabsSidebar"],
 toolbar .toolbarbutton-1 > .toolbarbutton-icon,
 toolbar .toolbarbutton-1 > .toolbarbutton-badge-stack {{
   border-radius: 4px !important;
-  color: var(--vein-fg) !important;
+  color: var(--toolbar-color, var(--lwt-text-color, var(--vein-fg))) !important;
   transition: background-color 140ms ease, opacity 140ms ease !important;
 }}
 
@@ -522,7 +537,7 @@ toolbar .toolbarbutton-1:not([disabled]):hover > .toolbarbutton-badge-stack {{
 }}
 
 #urlbar-background {{
-  border-radius: 4px !important;
+  border-radius: var(--vein-ui-radius) !important;
   border: 1px solid var(--vein-line) !important;
   box-shadow: none !important;
   transition: border-color 150ms ease, background-color 150ms ease !important;
@@ -539,7 +554,7 @@ toolbar .toolbarbutton-1:not([disabled]):hover > .toolbarbutton-badge-stack {{
 
 .tabbrowser-tab[orient="vertical"] .tab-background,
 #vertical-tabs .tab-background {{
-  border-radius: 4px !important;
+  border-radius: var(--vein-ui-radius) !important;
   margin: 1px 4px !important;
   border: 1px solid transparent !important;
   transition: background-color 140ms ease, border-color 140ms ease !important;
@@ -562,26 +577,25 @@ toolbar .toolbarbutton-1:not([disabled]):hover > .toolbarbutton-badge-stack {{
 
 #sidebar-splitter,
 #sidebar-launcher-splitter {{
-  width: 8px !important;
-  min-width: 8px !important;
+  width: 5px !important;
+  min-width: 5px !important;
+  margin-inline: 0 !important;
   border: none !important;
   background: transparent !important;
   cursor: ew-resize !important;
-  transition: background-color 140ms ease !important;
 }}
 
 #sidebar-splitter:hover,
 #sidebar-launcher-splitter:hover {{
   background: var(--vein-accent) !important;
-  opacity: 0.55 !important;
+  opacity: 0.5 !important;
 }}
 
 .split-view-splitter,
 #tabbrowser-tabpanels[splitview] splitter {{
   background: var(--vein-line) !important;
-  width: 8px !important;
+  width: 5px !important;
   cursor: ew-resize !important;
-  transition: background-color 140ms ease !important;
 }}
 
 .split-view-splitter:hover {{
@@ -602,8 +616,7 @@ findbar {{
         css.push_str(
             r#"
 #main-window {
-  outline: 2px solid var(--vein-line) !important;
-  outline-offset: -2px !important;
+  box-shadow: inset 0 0 0 1px var(--vein-line) !important;
 }
 "#,
         );
@@ -661,8 +674,6 @@ findbar {{
 #sidebar-main {
   min-width: 50px !important;
   max-width: 50px !important;
-  transition: min-width 190ms cubic-bezier(0.22, 1, 0.36, 1),
-              max-width 190ms cubic-bezier(0.22, 1, 0.36, 1) !important;
   overflow: hidden !important;
 }
 
@@ -733,6 +744,23 @@ menu:hover {
         );
     }
 
+    if !custom_grad.is_empty() {
+        css.push_str(&custom_grad);
+    }
+
+    for pack in &a.custom_ui_packs {
+        if pack.enabled && !pack.css.trim().is_empty() {
+            css.push('\n');
+            css.push_str(&pack.css);
+            css.push('\n');
+        }
+    }
+    if !a.custom_css.trim().is_empty() {
+        css.push('\n');
+        css.push_str(&a.custom_css);
+        css.push('\n');
+    }
+
     css
 }
 
@@ -796,12 +824,21 @@ pub fn generate_user_content(store: &VeinStore) -> String {
     }
 
     css.push_str(
-        r#"@-moz-document url("about:blank"), url("about:newtab"), url("about:home"), url("about:privatebrowsing") {
+        r#"@-moz-document url("about:blank"), url("about:newtab"), url("about:home"), url("about:welcome"), url("about:privatebrowsing"), url-prefix("about:newtab"), url-prefix("about:home"), url-prefix("chrome://newtab/"), url-prefix("resource://newtab/") {
   html, body {
     background-color: var(--vc-bg) !important;
     background-image: none !important;
+    color: transparent !important;
+    overflow: hidden !important;
   }
+  body > *,
+  #root,
+  main,
+  section,
+  header,
+  aside,
   .logo-and-wordmark,
+  .logo-and-wordmark-wrapper,
   .logo,
   .wordmark,
   .personalize-button,
@@ -813,6 +850,7 @@ pub fn generate_user_content(store: &VeinStore) -> String {
   .private-browsing-logo {
     display: none !important;
     visibility: hidden !important;
+    opacity: 0 !important;
   }
 }
 

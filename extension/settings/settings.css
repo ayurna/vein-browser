@@ -38,7 +38,13 @@ body {
   overflow-x: hidden;
 }
 
+html.has-custom-bg body {
+  background: transparent;
+}
+
 .pref-layout {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: 268px minmax(0, 1fr);
   min-height: 100vh;

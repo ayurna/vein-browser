@@ -20,6 +20,125 @@ const VEIN_ABOUT_URL = browser.runtime.getURL("about/index.html");
 
 let activeWorkspaceId = "index";
 let tabWorkspaces = {};
+let adblockEnabled = true;
+let adblockAllowlist = [];
+let adblockCustomRules = [];
+let adblockTotalBlocked = 0;
+let adblockTabCounts = {};
+const STATIC_RULE_COUNT = 224;
+
+function normalizeDomain(raw) {
+  return String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .split("/")[0]
+    .replace(/^\|\|/, "")
+    .replace(/\^.*$/, "");
+}
+
+function updateBadge(tabId) {
+  if (!browser.action || !browser.action.setBadgeText) return;
+  const count = adblockTabCounts[tabId] || 0;
+  const text = !adblockEnabled || count === 0 ? "" : (count > 99 ? "99+" : String(count));
+  browser.action.setBadgeText({ tabId, text }).catch(() => {});
+  if (browser.action.setBadgeBackgroundColor) {
+    browser.action.setBadgeBackgroundColor({ tabId, color: "#2f8be6" }).catch(() => {});
+  }
+}
+
+async function syncAdblockState() {
+  try {
+    const stored = await browser.storage.local.get([
+      "veinAdblockEnabled",
+      "veinAdblockAllowlist",
+      "veinAdblockCustomRules",
+      "veinAdblockTotalBlocked"
+    ]);
+    adblockEnabled = stored.veinAdblockEnabled !== false;
+    adblockAllowlist = Array.isArray(stored.veinAdblockAllowlist) ? stored.veinAdblockAllowlist.map(normalizeDomain).filter(Boolean) : [];
+    adblockCustomRules = Array.isArray(stored.veinAdblockCustomRules) ? stored.veinAdblockCustomRules.map(normalizeDomain).filter(Boolean) : [];
+    if (typeof stored.veinAdblockTotalBlocked === "number") {
+      adblockTotalBlocked = stored.veinAdblockTotalBlocked;
+    }
+  } catch {}
+
+  if (browser.declarativeNetRequest) {
+    try {
+      await browser.declarativeNetRequest.updateEnabledRulesets({
+        enableRulesetIds: adblockEnabled ? ["vein-adblock"] : [],
+        disableRulesetIds: adblockEnabled ? [] : ["vein-adblock"]
+      });
+    } catch {}
+    try {
+      const existing = await browser.declarativeNetRequest.getDynamicRules();
+      const removeRuleIds = existing.map((r) => r.id);
+      const addRules = [];
+      let allowId = 10000;
+      for (const domain of adblockAllowlist) {
+        addRules.push({
+          id: allowId++,
+          priority: 10,
+          action: { type: "allowAllRequests" },
+          condition: {
+            urlFilter: `||${domain}^`,
+            resourceTypes: ["main_frame"]
+          }
+        });
+      }
+      if (adblockEnabled) {
+        let blockId = 20000;
+        for (const domain of adblockCustomRules) {
+          addRules.push({
+            id: blockId++,
+            priority: 2,
+            action: { type: "block" },
+            condition: {
+              urlFilter: `||${domain}^`,
+              resourceTypes: ["script", "image", "sub_frame", "xmlhttprequest", "ping", "stylesheet", "font", "media", "other"]
+            }
+          });
+        }
+      }
+      await browser.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
+    } catch {}
+  }
+
+  try {
+    const tabs = await browser.tabs.query({});
+    for (const tab of tabs) {
+      if (tab.id) {
+        updateBadge(tab.id);
+        if (/^https?:/.test(tab.url || "")) {
+          browser.tabs.sendMessage(tab.id, {
+            type: "vein:adblock-changed",
+            enabled: adblockEnabled,
+            allowlist: adblockAllowlist
+          }).catch(() => {});
+        }
+      }
+    }
+  } catch {}
+}
+
+if (browser.declarativeNetRequest && browser.declarativeNetRequest.onRuleMatchedDebug) {
+  let saveCounter = 0;
+  browser.declarativeNetRequest.onRuleMatchedDebug.addListener((info) => {
+    if (!info || !info.rule) return;
+    if (info.rule.id >= 10000 && info.rule.id < 20000) return;
+    adblockTotalBlocked += 1;
+    const tid = info.request && typeof info.request.tabId === "number" ? info.request.tabId : -1;
+    if (tid >= 0) {
+      adblockTabCounts[tid] = (adblockTabCounts[tid] || 0) + 1;
+      updateBadge(tid);
+    }
+    saveCounter += 1;
+    if (saveCounter % 5 === 0) {
+      browser.storage.local.set({ veinAdblockTotalBlocked: adblockTotalBlocked }).catch(() => {});
+    }
+  });
+}
 
 async function loadWorkspaceState() {
   try {
@@ -83,62 +202,100 @@ async function switchWorkspace(id, focusTab) {
   }
 }
 
+function hexToRgbTuple(hex) {
+  const h = String(hex || "#080a0f").replace("#", "").trim();
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const n = parseInt(full, 16);
+  if (Number.isNaN(n)) return [8, 10, 15];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mixHexColor(aHex, bHex, k) {
+  const [r1, g1, b1] = hexToRgbTuple(aHex);
+  const [r2, g2, b2] = hexToRgbTuple(bHex);
+  const t = Math.max(0, Math.min(1, k));
+  const h = (v) => Math.round(v).toString(16).padStart(2, "0");
+  return `#${h(r1 + (r2 - r1) * t)}${h(g1 + (g2 - g1) * t)}${h(b1 + (b2 - b1) * t)}`;
+}
+
 async function syncBrowserTheme() {
   try {
     const res = await fetch(`${API_BASE}/api/state`);
     if (!res.ok) return;
     const state = await res.json();
-    const key = (state.settings && state.settings.appearance && state.settings.appearance.theme_preset) || "obsidian-glass";
+    const ap = (state.settings && state.settings.appearance) || {};
+    const key = ap.theme_preset || "obsidian-glass";
     const t = THEMES[key] || THEMES["obsidian-glass"];
-    if (browser.theme && browser.theme.update) {
-      const isLight = key === "paper-light";
-      const mode = isLight ? "light" : "dark";
-      try { await browser.storage.local.set({ veinThemeMode: mode }); } catch {}
-      try {
-        const tabs = await browser.tabs.query({});
-        for (const tab of tabs) {
-          if (tab.id && /^https?:/.test(tab.url || "")) {
-            browser.tabs.sendMessage(tab.id, { type: "vein:page-theme", mode }).catch(() => {});
-          }
+    const modePref = ap.theme_mode || (key === "paper-light" ? "light" : "dark");
+    const sysLight = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+    const isLight = modePref === "dark" ? false : (modePref === "light" ? true : (modePref === "auto" ? sysLight : key === "paper-light"));
+    const mode = isLight ? "light" : "dark";
+    const fgCol = isLight ? "#0a0c10" : "#f5f8ff";
+    const mutedCol = isLight ? "#475569" : "#a6b2c6";
+    const lineCol = isLight ? "rgba(10, 12, 16, 0.18)" : "rgba(255, 255, 255, 0.18)";
+    const frameHex = isLight ? "#f4f6fa" : t.frame;
+    const toolbarHex = isLight ? "#ffffff" : t.toolbar;
+    const frameCol = frameHex;
+    const toolbarCol = toolbarHex;
+    const popupCol = isLight ? "#ffffff" : "#0b0e14";
+    const fieldCol = isLight ? "#eceff5" : t.field;
+    const accentCol = isLight ? "#2f8be6" : "#5cb0ff";
+
+    const webTheme = {
+      mode,
+      stops: [],
+      angle: 135,
+      strength: 0,
+      tintWeb: false
+    };
+
+    try { await browser.storage.local.set({ veinThemeMode: mode, veinWebTheme: webTheme }); } catch {}
+    try {
+      const tabs = await browser.tabs.query({});
+      for (const tab of tabs) {
+        if (tab.id && /^https?:/.test(tab.url || "")) {
+          browser.tabs.sendMessage(tab.id, { type: "vein:page-theme", mode, webTheme }).catch(() => {});
         }
-      } catch {}
+      }
+    } catch {}
+
+    if (browser.theme && browser.theme.update) {
       await browser.theme.update({
         properties: {
-          color_scheme: mode,
-          content_color_scheme: mode
+          color_scheme: mode
         },
         colors: {
-          frame: t.frame,
-          frame_inactive: t.frame,
-          tab_background_text: t.muted,
-          tab_selected: t.field,
-          tab_text: t.text,
-          tab_line: isLight ? "#2f8be6" : "#5cb0ff",
-          toolbar: t.toolbar,
-          toolbar_text: t.text,
-          icons: t.text,
-          icons_attention: isLight ? "#2f8be6" : "#5cb0ff",
-          toolbar_field: t.field,
-          toolbar_field_text: t.text,
-          toolbar_field_text_focus: t.text,
-          toolbar_field_border: t.line,
-          toolbar_field_focus: isLight ? "#ffffff" : t.field,
-          toolbar_field_border_focus: isLight ? "#2f8be6" : "#5cb0ff",
+          frame: frameCol,
+          frame_inactive: frameCol,
+          tab_background_text: mutedCol,
+          tab_selected: fieldCol,
+          tab_text: fgCol,
+          tab_line: accentCol,
+          toolbar: toolbarCol,
+          toolbar_text: fgCol,
+          icons: fgCol,
+          icons_attention: accentCol,
+          toolbar_field: fieldCol,
+          toolbar_field_text: fgCol,
+          toolbar_field_text_focus: fgCol,
+          toolbar_field_border: lineCol,
+          toolbar_field_focus: isLight ? "#ffffff" : fieldCol,
+          toolbar_field_border_focus: accentCol,
           toolbar_top_separator: "transparent",
-          toolbar_bottom_separator: t.line,
-          popup: t.popup,
-          popup_text: t.text,
-          popup_border: t.line,
-          popup_highlight: isLight ? "#2f8be6" : "#5cb0ff",
+          toolbar_bottom_separator: lineCol,
+          popup: popupCol,
+          popup_text: fgCol,
+          popup_border: lineCol,
+          popup_highlight: accentCol,
           popup_highlight_text: isLight ? "#ffffff" : "#04101e",
-          sidebar: t.frame,
-          sidebar_text: t.text,
-          sidebar_border: t.line,
-          sidebar_highlight: isLight ? "#2f8be6" : "#5cb0ff",
+          sidebar: frameCol,
+          sidebar_text: fgCol,
+          sidebar_border: lineCol,
+          sidebar_highlight: accentCol,
           sidebar_highlight_text: isLight ? "#ffffff" : "#04101e",
-          ntp_background: t.frame,
-          ntp_text: t.text,
-          button_background_hover: t.line
+          ntp_background: frameHex,
+          ntp_text: fgCol,
+          button_background_hover: lineCol
         }
       });
     }
@@ -198,7 +355,7 @@ async function syncVeinBookmarks() {
   } catch {}
 }
 
-async function redirectDefaultTabs() {
+async function redirectDefaultTabs(replaceBlank) {
   try {
     const tabs = await browser.tabs.query({});
     const onlyOneTab = tabs.length === 1;
@@ -208,7 +365,8 @@ async function redirectDefaultTabs() {
       }
       const url = t.pendingUrl || t.url || "";
       if (url.startsWith("moz-extension://")) continue;
-      const target = redirectTargetFor(url, onlyOneTab && !t.openerTabId);
+      const allowBlank = Boolean(replaceBlank && !t.openerTabId) || (onlyOneTab && !t.openerTabId);
+      const target = redirectTargetFor(url, allowBlank);
       if (target && t.id && url !== target) {
         browser.tabs.update(t.id, { url: target }).catch(() => {});
       }
@@ -236,6 +394,9 @@ browser.tabs.onCreated.addListener(async (tab) => {
 });
 
 browser.tabs.onRemoved.addListener(async (tabId) => {
+  if (adblockTabCounts[tabId]) {
+    delete adblockTabCounts[tabId];
+  }
   if (tabWorkspaces[tabId]) {
     delete tabWorkspaces[tabId];
     await persistTabWorkspaces();
@@ -244,6 +405,10 @@ browser.tabs.onRemoved.addListener(async (tabId) => {
 });
 
 browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.status === "loading" && changeInfo.url && /^https?:/.test(changeInfo.url)) {
+    adblockTabCounts[tabId] = 0;
+    updateBadge(tabId);
+  }
   const url = changeInfo.url || (changeInfo.status === "loading" && tab && tab.url) || "";
   if (!url || url === "about:blank" || url.startsWith("moz-extension://")) return;
   const target = redirectTargetFor(url, false);
@@ -278,7 +443,7 @@ browser.runtime.onInstalled.addListener(async () => {
   await loadWorkspaceState();
   syncBrowserTheme();
   syncVeinBookmarks();
-  redirectDefaultTabs();
+  redirectDefaultTabs(true);
   browser.contextMenus.removeAll(() => {
     browser.contextMenus.create({
       id: "vein-open-split",
@@ -292,15 +457,70 @@ browser.runtime.onStartup.addListener(async () => {
   await loadWorkspaceState();
   syncBrowserTheme();
   syncVeinBookmarks();
-  redirectDefaultTabs();
+  redirectDefaultTabs(true);
 });
+
+let lastThemeSeq = -1;
+let lastWsSeq = -1;
+
+async function pollPendingUrls() {
+  try {
+    const res = await fetch(`${API_BASE}/api/tabs/pending`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && typeof data.theme_seq === "number") {
+      if (lastThemeSeq !== -1 && data.theme_seq !== lastThemeSeq) {
+        syncBrowserTheme().then(() => {
+          browser.runtime.sendMessage({ type: "vein:theme-changed" }).catch(() => {});
+        });
+      }
+      lastThemeSeq = data.theme_seq;
+    }
+    if (data && typeof data.ws_seq === "number") {
+      if (lastWsSeq !== -1 && data.ws_seq !== lastWsSeq) {
+        fetch(`${API_BASE}/api/state`).then((r) => r.ok ? r.json() : null).then((st) => {
+          if (st && st.workspaces) {
+            browser.runtime.sendMessage({ type: "vein:workspaces-updated", workspaces: st.workspaces }).catch(() => {});
+          }
+        }).catch(() => {});
+      }
+      lastWsSeq = data.ws_seq;
+    }
+    if (data && Array.isArray(data.urls)) {
+      for (const raw of data.urls) {
+        if (!raw || typeof raw !== "string") continue;
+        if (raw === "__vein_new_window__") {
+          if (browser.windows && browser.windows.create) {
+            await browser.windows.create({ url: VEIN_NEWTAB_URL, focused: true }).catch(() => {});
+          }
+          continue;
+        }
+        const url = /^(https?|file):/i.test(raw) ? raw : `https://${raw}`;
+        const created = await browser.tabs.create({ url, active: true });
+        if (created && created.id) {
+          tabWorkspaces[created.id] = activeWorkspaceId;
+          if (created.windowId && browser.windows && browser.windows.update) {
+            browser.windows.update(created.windowId, { focused: true }).catch(() => {});
+          }
+        }
+      }
+      if (data.urls.length) {
+        await persistTabWorkspaces();
+        broadcastWorkspace();
+      }
+    }
+  } catch {}
+}
+
+setInterval(pollPendingUrls, 800);
 
 loadWorkspaceState().then(() => {
   syncBrowserTheme();
+  syncAdblockState();
   syncVeinBookmarks();
-  redirectDefaultTabs();
-  setTimeout(redirectDefaultTabs, 350);
-  setTimeout(redirectDefaultTabs, 1100);
+  redirectDefaultTabs(true);
+  setTimeout(() => redirectDefaultTabs(false), 250);
+  setTimeout(() => redirectDefaultTabs(false), 800);
 });
 
 browser.contextMenus.onClicked.addListener((info, tab) => {
@@ -331,8 +551,58 @@ browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || !msg.type) return false;
 
   if (msg.type === "vein:theme-sync") {
-    syncBrowserTheme().then(() => sendResponse({ ok: true }));
+    syncBrowserTheme().then(() => {
+      browser.runtime.sendMessage({ type: "vein:theme-changed" }).catch(() => {});
+      sendResponse({ ok: true });
+    });
     return true;
+  }
+
+  if (msg.type === "vein:web-theme-preview" && msg.webTheme) {
+    const wt = msg.webTheme;
+    browser.storage.local.set({ veinThemeMode: wt.mode, veinWebTheme: wt }).catch(() => {});
+    browser.tabs.query({}).then((tabs) => {
+      for (const tab of tabs) {
+        if (tab.id && /^https?:/.test(tab.url || "")) {
+          browser.tabs.sendMessage(tab.id, { type: "vein:page-theme", mode: wt.mode, webTheme: wt }).catch(() => {});
+        }
+      }
+    }).catch(() => {});
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (msg.type === "vein:adblock-sync") {
+    syncAdblockState().then(() => sendResponse({
+      ok: true,
+      enabled: adblockEnabled,
+      allowlist: adblockAllowlist,
+      customRules: adblockCustomRules,
+      totalBlocked: adblockTotalBlocked,
+      ruleCount: STATIC_RULE_COUNT + adblockCustomRules.length
+    }));
+    return true;
+  }
+
+  if (msg.type === "vein:adblock-stats") {
+    sendResponse({
+      ok: true,
+      enabled: adblockEnabled,
+      allowlist: adblockAllowlist,
+      customRules: adblockCustomRules,
+      totalBlocked: adblockTotalBlocked,
+      ruleCount: STATIC_RULE_COUNT + adblockCustomRules.length
+    });
+    return false;
+  }
+
+  if (msg.type === "vein:adblock-reset") {
+    adblockTotalBlocked = 0;
+    adblockTabCounts = {};
+    browser.storage.local.set({ veinAdblockTotalBlocked: 0 }).catch(() => {});
+    browser.tabs.query({}).then((tabs) => tabs.forEach((t) => t.id && updateBadge(t.id))).catch(() => {});
+    sendResponse({ ok: true, totalBlocked: 0 });
+    return false;
   }
 
   if (msg.type === "vein:open-page") {
@@ -342,9 +612,14 @@ browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   if (msg.type === "vein:toggle-sidebar") {
     if (browser.sidebarAction && browser.sidebarAction.toggle) {
-      browser.sidebarAction.toggle();
+      browser.sidebarAction.toggle().catch(() => {});
     }
     sendResponse({ ok: true });
+    return false;
+  }
+
+  if (msg.type === "vein:open-theme-sidebar") {
+    sendResponse({ ok: false });
     return false;
   }
 

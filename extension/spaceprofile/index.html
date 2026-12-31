@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Set Profile</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="spaceprofile.css">
+</head>
+<body>
+  <div class="sp-card" role="dialog" aria-label="Set Space Profile">
+    <div class="sp-head">
+      <span class="sp-eyebrow">SET SPACE PROFILE</span>
+      <button type="button" class="sp-x" id="spCloseBtn" title="Close">x</button>
+    </div>
+
+    <div class="sp-mode-row">
+      <button type="button" class="sp-btn active" id="spModeEdit">EDIT SPACE</button>
+      <button type="button" class="sp-btn" id="spModeNew">+ NEW SPACE</button>
+    </div>
+
+    <div class="sp-preview-row">
+      <div class="sp-preview" id="spPreview">01</div>
+      <input id="spName" class="sp-input" placeholder="Space name (e.g. Work, School)">
+    </div>
+
+    <div class="sp-emoji-row">
+      <input id="spEmoji" class="sp-input sp-emoji-input" maxlength="8" placeholder="Emoji">
+      <div class="sp-emoji-picks" id="spEmojiPicks"></div>
+    </div>
+
+    <div class="sp-file-row">
+      <label class="sp-btn" style="cursor:pointer;">
+        + ICON / GALLERY
+        <input type="file" id="spIconFile" accept="image/*" hidden>
+      </label>
+      <button type="button" class="sp-btn" id="spClearIcon">CLEAR</button>
+    </div>
+
+    <div class="sp-status" id="spStatus"></div>
+
+    <div class="sp-foot">
+      <button type="button" class="sp-btn" id="spCancelBtn">CANCEL</button>
+      <button type="button" class="sp-btn primary" id="spSaveBtn">SAVE PROFILE</button>
+    </div>
+  </div>
+  <script src="../shared/api.js"></script>
+  <script src="spaceprofile.js"></script>
+</body>
+</html>

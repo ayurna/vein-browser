@@ -92,7 +92,6 @@
     const res = await VeinAPI.getState();
     if (res.state && res.state.settings) {
       VeinAPI.applyTheme(res.state.settings.appearance);
-      document.body.classList.toggle("mode-light", res.state.settings.appearance.theme_preset === "paper-light");
     }
 
     document.querySelectorAll(".htab").forEach((btn) => {

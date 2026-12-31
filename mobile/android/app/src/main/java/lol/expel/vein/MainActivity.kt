@@ -13,6 +13,7 @@ import android.view.inputmethod.EditorInfo
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -22,6 +23,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import java.io.ByteArrayInputStream
 import java.net.URLEncoder
 
 class MainActivity : AppCompatActivity() {
@@ -34,6 +36,28 @@ class MainActivity : AppCompatActivity() {
     private val navButtons = mutableListOf<Button>()
     private val homeUrl = "file:///android_asset/home.html"
     private var darkMode = true
+    private val adHosts = listOf(
+        "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
+        "googletagmanager.com", "adnxs.com", "criteo.com", "taboola.com", "outbrain.com",
+        "mgid.com", "pubmatic.com", "rubiconproject.com", "openx.net", "amazon-adsystem.com",
+        "scorecardresearch.com", "hotjar.com", "popads.net", "popcash.net", "propellerads.com",
+        "adsterra.com", "exoclick.com", "juicyads.com", "trafficjunky.com", "clickadu.com",
+        "monetag.com", "adroll.com", "moatads.com", "adform.net", "media.net", "coinhive.com",
+        "ads-fa.spotify.com", "analytics.spotify.com", "adeventtracker.spotify.com",
+        "pixel.spotify.com", "log.spotify.com", "log2.spotify.com", "crashdump.spotify.com"
+    )
+
+    private fun isAdUrl(url: String): Boolean {
+        val low = url.lowercase()
+        return adHosts.any { low.contains(it) }
+            || low.contains("/pagead/")
+            || low.contains("/adserver/")
+            || low.contains("/api/stats/ads")
+            || low.contains("/audio-ads/")
+            || low.contains("/video-ads/")
+            || low.contains("/ad-logic/")
+            || low.contains("spclient.wg.spotify.com/ads/")
+    }
 
     private inner class NativeBridge {
         @JavascriptInterface
@@ -115,6 +139,13 @@ class MainActivity : AppCompatActivity() {
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             addJavascriptInterface(NativeBridge(), "VeinNative")
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    if (isAdUrl(request.url.toString())) {
+                        return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
                     return if (uri.scheme == "http" || uri.scheme == "https" || uri.scheme == "file") {

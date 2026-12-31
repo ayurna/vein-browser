@@ -22,11 +22,28 @@ pub struct GeneralSettings {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomUiPack {
+    pub id: String,
+    pub name: String,
+    pub css: String,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ThemeStop {
+    pub x: f32,
+    pub y: f32,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppearanceSettings {
     pub theme_preset: String,
     pub glass_backdrop: String,
     pub glass_opacity: u32,
     pub window_radius: u32,
+    #[serde(default = "default_box_style")]
+    pub box_style: String,
     pub content_padding: u32,
     pub sidebar_side: String,
     pub sidebar_width: u32,
@@ -41,6 +58,52 @@ pub struct AppearanceSettings {
     pub grain_overlay: bool,
     pub frame_border: bool,
     pub show_clock: bool,
+    #[serde(default)]
+    pub custom_css: String,
+    #[serde(default)]
+    pub custom_ui_packs: Vec<CustomUiPack>,
+    #[serde(default)]
+    pub background_url: String,
+    #[serde(default)]
+    pub background_file: String,
+    #[serde(default = "default_bg_fit")]
+    pub background_fit: String,
+    #[serde(default)]
+    pub background_blur: u32,
+    #[serde(default = "default_bg_dim")]
+    pub background_dim: u32,
+    #[serde(default = "default_true")]
+    pub background_on_sidebar: bool,
+    #[serde(default = "default_theme_mode")]
+    pub theme_mode: String,
+    #[serde(default)]
+    pub theme_stops: Vec<ThemeStop>,
+    #[serde(default = "default_theme_angle")]
+    pub theme_angle: u32,
+    #[serde(default = "default_theme_strength")]
+    pub theme_strength: u32,
+    #[serde(default = "default_true")]
+    pub theme_tint_web: bool,
+}
+
+fn default_theme_mode() -> String {
+    "dark".to_string()
+}
+
+fn default_theme_angle() -> u32 {
+    135
+}
+
+fn default_theme_strength() -> u32 {
+    55
+}
+
+fn default_bg_fit() -> String {
+    "cover".to_string()
+}
+
+fn default_bg_dim() -> u32 {
+    38
 }
 
 fn default_halftone_speed() -> u32 {
@@ -49,6 +112,10 @@ fn default_halftone_speed() -> u32 {
 
 fn default_true() -> bool {
     true
+}
+
+fn default_box_style() -> String {
+    "soft".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,6 +151,10 @@ pub struct Workspace {
     pub code: String,
     pub default_url: String,
     pub essentials: Vec<PinnedSite>,
+    #[serde(default)]
+    pub emoji: String,
+    #[serde(default)]
+    pub icon_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -128,7 +199,8 @@ impl Default for VeinSettings {
                 theme_preset: "obsidian-glass".to_string(),
                 glass_backdrop: "acrylic".to_string(),
                 glass_opacity: 72,
-                window_radius: 8,
+                window_radius: 14,
+                box_style: "soft".to_string(),
                 content_padding: 6,
                 sidebar_side: "left".to_string(),
                 sidebar_width: 236,
@@ -141,6 +213,19 @@ impl Default for VeinSettings {
                 grain_overlay: true,
                 frame_border: true,
                 show_clock: true,
+                custom_css: String::new(),
+                custom_ui_packs: Vec::new(),
+                background_url: String::new(),
+                background_file: String::new(),
+                background_fit: "cover".to_string(),
+                background_blur: 0,
+                background_dim: 38,
+                background_on_sidebar: true,
+                theme_mode: "dark".to_string(),
+                theme_stops: Vec::new(),
+                theme_angle: 135,
+                theme_strength: 55,
+                theme_tint_web: true,
             },
             tabs: TabSettings {
                 vertical_tabs: true,
@@ -215,6 +300,8 @@ pub fn default_workspaces() -> Vec<Workspace> {
             name: "Index".into(),
             code: "01".into(),
             default_url: "newtab".into(),
+            emoji: String::new(),
+            icon_url: String::new(),
             essentials: vec![
                 PinnedSite { title: "GitHub".into(), url: "https://github.com".into(), code: "GH".into() },
                 PinnedSite { title: "YouTube".into(), url: "https://www.youtube.com".into(), code: "YT".into() },
@@ -227,6 +314,8 @@ pub fn default_workspaces() -> Vec<Workspace> {
             name: "Reading".into(),
             code: "02".into(),
             default_url: "https://en.wikipedia.org".into(),
+            emoji: String::new(),
+            icon_url: String::new(),
             essentials: vec![
                 PinnedSite { title: "Wikipedia".into(), url: "https://en.wikipedia.org".into(), code: "WK".into() },
                 PinnedSite { title: "Hacker News".into(), url: "https://news.ycombinator.com".into(), code: "HN".into() },
@@ -238,6 +327,8 @@ pub fn default_workspaces() -> Vec<Workspace> {
             name: "Dev".into(),
             code: "03".into(),
             default_url: "https://github.com".into(),
+            emoji: String::new(),
+            icon_url: String::new(),
             essentials: vec![
                 PinnedSite { title: "Rust Docs".into(), url: "https://doc.rust-lang.org/std/".into(), code: "RS".into() },
                 PinnedSite { title: "Crates".into(), url: "https://crates.io".into(), code: "CR".into() },
@@ -360,8 +451,12 @@ pub fn vein_root_dir() -> PathBuf {
             if parent.join("extension").join("manifest.json").exists() {
                 return parent.to_path_buf();
             }
-            if let Some(p2) = parent.parent() {
-                if let Some(p3) = p2.parent() {
+            if let Some(contents) = parent.parent() {
+                let resources = contents.join("Resources");
+                if resources.join("extension").join("manifest.json").exists() {
+                    return resources;
+                }
+                if let Some(p3) = contents.parent() {
                     if p3.join("extension").join("manifest.json").exists() {
                         return p3.to_path_buf();
                     }
@@ -373,6 +468,18 @@ pub fn vein_root_dir() -> PathBuf {
 }
 
 pub fn data_dir(root: &Path) -> PathBuf {
+    #[cfg(target_os = "macos")]
+    {
+        if root.to_string_lossy().contains(".app/Contents/Resources") {
+            if let Ok(home) = std::env::var("HOME") {
+                return PathBuf::from(home)
+                    .join("Library")
+                    .join("Application Support")
+                    .join("Vein")
+                    .join("data");
+            }
+        }
+    }
     root.join("data")
 }
 

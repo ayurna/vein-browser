@@ -1,6 +1,11 @@
 use crate::config::AppearanceSettings;
 use std::ffi::c_void;
 use std::path::Path;
+#[cfg(windows)]
+use std::sync::OnceLock;
+
+#[cfg(windows)]
+static CACHED_ICONS: OnceLock<(isize, isize)> = OnceLock::new();
 
 #[cfg(windows)]
 #[repr(C)]
@@ -136,11 +141,57 @@ pub fn set_app_user_model_id() {
 pub fn set_app_user_model_id() {}
 
 #[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+    fn QueryFullProcessImageNameW(
+        process: *mut c_void,
+        flags: u32,
+        exe_name: *mut u16,
+        size: *mut u32,
+    ) -> i32;
+    fn CloseHandle(handle: *mut c_void) -> i32;
+}
+
+#[cfg(windows)]
+fn process_image_path(pid: u32) -> Option<String> {
+    if pid == 0 {
+        return None;
+    }
+    unsafe {
+        let h = OpenProcess(0x1000, 0, pid);
+        if h.is_null() {
+            return None;
+        }
+        let mut buf = vec![0u16; 1024];
+        let mut size: u32 = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut size);
+        CloseHandle(h);
+        if ok == 0 || size == 0 {
+            return None;
+        }
+        Some(String::from_utf16_lossy(&buf[..size as usize]))
+    }
+}
+
+#[cfg(windows)]
+fn expected_runtime_path() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let parent = exe.parent()?;
+    let root = if parent.join("runtime").join("vein-core.exe").exists() {
+        parent.to_path_buf()
+    } else {
+        parent.parent()?.parent()?.to_path_buf()
+    };
+    let core = root.join("runtime").join("vein-core.exe");
+    Some(core.to_string_lossy().to_ascii_lowercase())
+}
+
+#[cfg(windows)]
 struct EnumCtx {
     target_pid: u32,
-    baseline: Option<Vec<isize>>,
+    expected_exe: Option<String>,
     handles: Vec<isize>,
-    engine: String,
 }
 
 #[cfg(windows)]
@@ -221,17 +272,14 @@ unsafe extern "system" fn enum_windows_proc(
     let mut pid: u32 = 0;
     GetWindowThreadProcessId(hwnd, &mut pid);
     let raw = hwnd as isize;
-    let title = read_window_title(hwnd);
-    let is_new = match &ctx.baseline {
-        Some(base) => !base.contains(&raw),
-        None => false,
+    let pid_match = ctx.target_pid > 0 && pid == ctx.target_pid;
+    let exe_match = match (&ctx.expected_exe, process_image_path(pid)) {
+        (Some(expected), Some(actual)) => actual.to_ascii_lowercase() == *expected,
+        (None, Some(actual)) => actual.to_ascii_lowercase().ends_with("\\vein-core.exe"),
+        _ => false,
     };
-    let is_zen_title = title.contains("Zen Browser");
-    let matches_firefox = ctx.engine != "zen"
-        && !is_zen_title
-        && (title.contains("Mozilla Firefox") || title.contains("Firefox"));
 
-    if (pid == ctx.target_pid && ctx.target_pid > 0) || is_new || matches_firefox {
+    if pid_match || exe_match {
         ctx.handles.push(raw);
     }
     1
@@ -276,13 +324,12 @@ fn rewrite_title_to_vein(title: &str, engine: &str) -> Option<String> {
 }
 
 #[cfg(windows)]
-pub fn find_vein_windows(target_pid: u32, baseline: Option<&[isize]>, engine: &str) -> Vec<isize> {
+pub fn find_vein_windows(target_pid: u32, _baseline: Option<&[isize]>, _engine: &str) -> Vec<isize> {
     use windows_sys::Win32::UI::WindowsAndMessaging::EnumWindows;
     let mut ctx = EnumCtx {
         target_pid,
-        baseline: baseline.map(|b| b.to_vec()),
+        expected_exe: expected_runtime_path(),
         handles: Vec::new(),
-        engine: engine.to_string(),
     };
     unsafe {
         EnumWindows(
@@ -294,27 +341,11 @@ pub fn find_vein_windows(target_pid: u32, baseline: Option<&[isize]>, engine: &s
 }
 
 #[cfg(windows)]
-pub fn apply_window_branding_and_effects(
-    target_pid: u32,
-    baseline: Option<&[isize]>,
-    ico_path: &Path,
-    exe_path: &Path,
-    engine: &str,
-    appearance: &AppearanceSettings,
-    full_brand: bool,
-) -> Vec<isize> {
-    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        LoadImageW, SendMessageW, SetWindowTextW, ICON_BIG, ICON_SMALL, IMAGE_ICON,
-        LR_DEFAULTSIZE, LR_LOADFROMFILE, WM_SETICON,
-    };
-
-    let handles = find_vein_windows(target_pid, baseline, engine);
-    if handles.is_empty() {
-        return handles;
-    }
-
-    let (hicon_small, hicon_big) = if full_brand {
+fn get_cached_icons(ico_path: &Path) -> (isize, isize) {
+    *CACHED_ICONS.get_or_init(|| {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            LoadImageW, IMAGE_ICON, LR_DEFAULTSIZE, LR_LOADFROMFILE,
+        };
         let ico_wide = to_wide(&ico_path.to_string_lossy());
         let sm = unsafe {
             LoadImageW(
@@ -336,14 +367,59 @@ pub fn apply_window_branding_and_effects(
                 LR_LOADFROMFILE | LR_DEFAULTSIZE,
             )
         };
-        (sm, bg)
+        (sm as isize, bg as isize)
+    })
+}
+
+#[cfg(windows)]
+pub fn focus_vein_windows(target_pid: u32, baseline: Option<&[isize]>, engine: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE,
+    };
+    let handles = find_vein_windows(target_pid, baseline, engine);
+    if let Some(raw) = handles.first() {
+        let hwnd = *raw as windows_sys::Win32::Foundation::HWND;
+        unsafe {
+            if IsIconic(hwnd) != 0 {
+                ShowWindow(hwnd, SW_RESTORE);
+            }
+            SetForegroundWindow(hwnd);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn focus_vein_windows(_target_pid: u32, _baseline: Option<&[isize]>, _engine: &str) {}
+
+#[cfg(windows)]
+pub fn apply_window_branding_and_effects(
+    target_pid: u32,
+    baseline: Option<&[isize]>,
+    ico_path: &Path,
+    exe_path: &Path,
+    engine: &str,
+    appearance: &AppearanceSettings,
+    full_brand: bool,
+) -> Vec<isize> {
+    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SendMessageW, SetWindowTextW, ICON_BIG, ICON_SMALL, WM_SETICON,
+    };
+
+    let handles = find_vein_windows(target_pid, baseline, engine);
+    if handles.is_empty() {
+        return handles;
+    }
+
+    let (hicon_small, hicon_big) = if full_brand {
+        get_cached_icons(ico_path)
     } else {
-        (std::ptr::null_mut(), std::ptr::null_mut())
+        (0, 0)
     };
 
     let is_light = appearance.theme_preset == "paper-light";
     let dark_mode: i32 = if is_light { 0 } else { 1 };
-    let corners: i32 = 2;
+    let corners: i32 = if appearance.box_style == "sharp" { 1 } else { 2 };
     let border_color: u32 = if is_light { 0x00C8C8C8 } else { 0x002E2E2E };
     let backdrop: i32 = match appearance.glass_backdrop.as_str() {
         "acrylic" => 3,
@@ -363,11 +439,11 @@ pub fn apply_window_branding_and_effects(
 
             if full_brand {
                 apply_aumid_props(hwnd, ico_path, exe_path);
-                if !hicon_small.is_null() {
-                    SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, hicon_small as isize);
+                if hicon_small != 0 {
+                    SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, hicon_small);
                 }
-                if !hicon_big.is_null() {
-                    SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, hicon_big as isize);
+                if hicon_big != 0 {
+                    SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, hicon_big);
                 }
                 let _ = DwmSetWindowAttribute(
                     hwnd,

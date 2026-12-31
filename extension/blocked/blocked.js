@@ -78,12 +78,109 @@
     }
   }
 
+  let allowlist = [];
+  let customRules = [];
+
+  function normDomain(raw) {
+    return String(raw || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .replace(/^www\./, "")
+      .split("/")[0]
+      .replace(/^\|\|/, "")
+      .replace(/\^.*$/, "");
+  }
+
+  function renderAllowlist() {
+    const el = document.getElementById("allowList");
+    if (!el) return;
+    el.innerHTML = "";
+    allowlist.forEach((d, idx) => {
+      const chip = document.createElement("span");
+      chip.className = "blk-chip";
+      chip.innerHTML = `<span>${d}</span><button type="button" title="Remove">x</button>`;
+      chip.querySelector("button").addEventListener("click", async () => {
+        allowlist.splice(idx, 1);
+        await persistAdblock();
+        renderAllowlist();
+      });
+      el.appendChild(chip);
+    });
+  }
+
+  async function persistAdblock() {
+    const enabled = document.getElementById("optAdblock").checked;
+    try {
+      await browser.storage.local.set({
+        veinAdblockEnabled: enabled,
+        veinAdblockAllowlist: allowlist,
+        veinAdblockCustomRules: customRules
+      });
+      const stats = await browser.runtime.sendMessage({ type: "vein:adblock-sync" });
+      if (stats) {
+        document.getElementById("statAds").textContent = String(stats.totalBlocked || 0);
+        document.getElementById("statRules").textContent = String(stats.ruleCount || 224);
+      }
+      flash("UPDATED");
+    } catch {
+      flash("SAVED");
+    }
+  }
+
+  async function loadAdblock() {
+    try {
+      const stored = await browser.storage.local.get([
+        "veinAdblockEnabled",
+        "veinAdblockAllowlist",
+        "veinAdblockCustomRules",
+        "veinAdblockTotalBlocked"
+      ]);
+      document.getElementById("optAdblock").checked = stored.veinAdblockEnabled !== false;
+      allowlist = Array.isArray(stored.veinAdblockAllowlist) ? stored.veinAdblockAllowlist : [];
+      customRules = Array.isArray(stored.veinAdblockCustomRules) ? stored.veinAdblockCustomRules : [];
+      document.getElementById("customRulesBox").value = customRules.join("\n");
+      renderAllowlist();
+
+      const stats = await browser.runtime.sendMessage({ type: "vein:adblock-stats" });
+      if (stats) {
+        document.getElementById("statAds").textContent = String(stats.totalBlocked || 0);
+        document.getElementById("statRules").textContent = String(stats.ruleCount || 224);
+      } else {
+        document.getElementById("statAds").textContent = String(stored.veinAdblockTotalBlocked || 0);
+      }
+    } catch {}
+  }
+
   async function init() {
     document.getElementById("btnNativeReport").addEventListener("click", () => {
       browser.tabs.create({ url: browser.runtime.getURL("settings/index.html#privacy") });
     });
     document.getElementById("btnSettings").addEventListener("click", () => {
       browser.tabs.create({ url: browser.runtime.getURL("settings/index.html") });
+    });
+
+    document.getElementById("optAdblock").addEventListener("change", persistAdblock);
+    document.getElementById("allowForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("allowInput");
+      const d = normDomain(input.value);
+      if (!d || allowlist.includes(d)) return;
+      allowlist.push(d);
+      input.value = "";
+      renderAllowlist();
+      await persistAdblock();
+    });
+    document.getElementById("btnSaveCustom").addEventListener("click", async () => {
+      const raw = document.getElementById("customRulesBox").value || "";
+      customRules = Array.from(new Set(raw.split(/\r?\n/).map(normDomain).filter(Boolean)));
+      document.getElementById("customRulesBox").value = customRules.join("\n");
+      await persistAdblock();
+    });
+    document.getElementById("btnResetAds").addEventListener("click", async () => {
+      try { await browser.runtime.sendMessage({ type: "vein:adblock-reset" }); } catch {}
+      document.getElementById("statAds").textContent = "0";
+      flash("RESET");
     });
 
     const res = await VeinAPI.getState();
@@ -97,6 +194,7 @@
       document.getElementById(id).addEventListener("change", savePrivacy);
     });
 
+    await loadAdblock();
     renderExtensions();
   }
 

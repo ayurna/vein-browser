@@ -270,12 +270,12 @@ pub fn is_default_browser() -> bool {
     if let Ok(o) = out {
         let text = String::from_utf8_lossy(&o.stdout).to_ascii_lowercase();
         if let Some(pos) = text.find("lshandlerurlscheme = https") {
-            let window = &text[pos.saturating_sub(140)..(pos + 220).min(text.len())];
-            return window.contains("vein");
+            let window = &text[pos.saturating_sub(160)..(pos + 240).min(text.len())];
+            return window.contains("lol.expel.vein") || window.contains("vein");
         }
         if let Some(pos) = text.find("lshandlerurlscheme = \"https\"") {
-            let window = &text[pos.saturating_sub(140)..(pos + 220).min(text.len())];
-            return window.contains("vein");
+            let window = &text[pos.saturating_sub(160)..(pos + 240).min(text.len())];
+            return window.contains("lol.expel.vein") || window.contains("vein");
         }
     }
     false

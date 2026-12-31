@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="../shared/tokens.css">
   <link rel="stylesheet" href="sidebar.css">
 </head>
-<body>
+<body data-surface="sidebar">
   <div class="v-grain"></div>
   <div class="sb">
     <header class="sb-head">
@@ -19,9 +19,55 @@
       </div>
       <div class="sb-head-btns">
         <button class="v-btn sb-mini" id="btnShield" title="Shield and Blocker">SHD</button>
+        <button class="v-btn sb-mini" id="btnUiToggle" title="Quick Look, Transparency, Background and Custom UI">UI</button>
         <button class="v-btn sb-mini" id="btnSettings" title="Settings">CFG</button>
       </div>
     </header>
+
+    <section class="sb-ui-panel v-glass" id="sbUiPanel" hidden>
+      <div class="sb-ui-row">
+        <button class="v-btn sb-ui-chip" id="sbThemeBtn" type="button">LIGHT</button>
+        <button class="v-btn sb-ui-chip" id="sbBoxBtn" type="button">CURVED</button>
+        <button class="v-btn sb-ui-chip" id="sbStudioBtn" type="button">STUDIO</button>
+      </div>
+
+      <label class="sb-slider-row">
+        <span class="v-eyebrow">OPACITY <strong id="sbOpacityVal">72%</strong></span>
+        <input type="range" id="sbOpacity" min="15" max="100" value="72" class="sb-range">
+      </label>
+
+      <label class="sb-slider-row">
+        <span class="v-eyebrow">BG BLUR <strong id="sbBlurVal">0px</strong></span>
+        <input type="range" id="sbBlur" min="0" max="24" value="0" class="sb-range">
+      </label>
+
+      <label class="sb-slider-row">
+        <span class="v-eyebrow">BG DIM <strong id="sbDimVal">38%</strong></span>
+        <input type="range" id="sbDim" min="0" max="90" value="38" class="sb-range">
+      </label>
+
+      <div class="sb-ui-row">
+        <label class="v-btn sb-ui-chip" style="cursor:pointer;">
+          + BG
+          <input type="file" id="sbBgFile" accept="image/*" hidden>
+        </label>
+        <button class="v-btn sb-ui-chip" id="sbBgClear" type="button">CLEAR</button>
+        <label class="v-btn sb-ui-chip" style="cursor:pointer;">
+          + UI
+          <input type="file" id="sbUiFile" accept=".css,.json,text/css,application/json" hidden>
+        </label>
+      </div>
+
+      <div class="sb-bg-url-row">
+        <input id="sbBgUrl" class="sb-filter" placeholder="BG image / extension URL...">
+        <button class="v-btn sb-mini" id="sbBgUrlApply" type="button">SET</button>
+      </div>
+
+      <label class="sb-check-row">
+        <input type="checkbox" id="sbBgOnSidebar" checked>
+        <span>Show background on sidebar</span>
+      </label>
+    </section>
 
     <div class="sb-ws" id="sbWs"></div>
 
@@ -56,6 +102,17 @@
       <button class="v-btn sb-foot-btn" id="btnSplit">SPLIT</button>
     </footer>
   </div>
+  <div class="sb-ctx" id="sbCtxMenu" hidden>
+    <button type="button" class="sb-ctx-item" data-act="newtab">New Tab</button>
+    <button type="button" class="sb-ctx-item" data-act="ui">Opacity &amp; Background...</button>
+    <div class="sb-ctx-sep"></div>
+    <button type="button" class="sb-ctx-item" data-act="reload">Reload Active Tab</button>
+    <button type="button" class="sb-ctx-item" data-act="pin">Pin Active Tab</button>
+    <button type="button" class="sb-ctx-item" data-act="mode">Switch Light / Dark</button>
+    <div class="sb-ctx-sep"></div>
+    <button type="button" class="sb-ctx-item" data-act="settings">Settings</button>
+  </div>
+
   <script src="../shared/api.js"></script>
   <script src="sidebar.js"></script>
 </body>

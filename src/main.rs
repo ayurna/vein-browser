@@ -14,14 +14,15 @@ use config::{data_dir, load_store, save_store, vein_root_dir};
 use marionette::RdpClient;
 use notes::load_notes;
 use prism::PrismManager;
-use profile::{find_gecko_binary, prepare_profile};
+use profile::{backup_credentials_vault, find_gecko_binary, prepare_profile};
 use server::{start_server, AppState};
 use std::collections::HashSet;
 use std::fs::OpenOptions;
 use std::io::Write;
+use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -38,6 +39,35 @@ fn log_line(root: &Path, msg: &str) {
     }
 }
 
+fn try_forward_to_running_instance(port: u16, open_url: Option<&str>) -> bool {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let mut stream = match TcpStream::connect_timeout(&addr, Duration::from_millis(300)) {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(800)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(800)));
+    let (path, body) = match open_url {
+        Some(u) => (
+            "/api/tabs/open",
+            serde_json::json!({ "url": u }).to_string(),
+        ),
+        None => ("/api/window/new", "{}".to_string()),
+    };
+    let req = format!(
+        "POST {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        path,
+        port,
+        body.len(),
+        body
+    );
+    if stream.write_all(req.as_bytes()).is_err() {
+        return false;
+    }
+    let _ = stream.flush();
+    true
+}
+
 fn main() {
     set_app_user_model_id();
 
@@ -48,7 +78,19 @@ fn main() {
     let open_url = args
         .windows(2)
         .find(|w| w[0] == "--url")
-        .map(|w| w[1].clone());
+        .map(|w| w[1].clone())
+        .or_else(|| {
+            args.iter()
+                .skip(1)
+                .find(|a| a.starts_with("http://") || a.starts_with("https://") || a.ends_with(".htm") || a.ends_with(".html"))
+                .cloned()
+        });
+
+    if !server_only && !prepare_only && !brand_only {
+        if try_forward_to_running_instance(DEFAULT_PORT, open_url.as_deref()) {
+            return;
+        }
+    }
 
     let root = vein_root_dir();
     let mut store = load_store(&root);
@@ -99,6 +141,9 @@ fn main() {
         notes: Mutex::new(load_notes(&root)),
         gecko_pid: AtomicU32::new(0),
         baseline_hwnds: Mutex::new(baseline.clone()),
+        pending_urls: Mutex::new(Vec::new()),
+        theme_seq: AtomicU64::new(0),
+        ws_seq: AtomicU64::new(0),
         prism: PrismManager::new(),
     });
 
@@ -126,7 +171,8 @@ fn main() {
     };
 
     let mut cmd = Command::new(&gecko_bin);
-    cmd.arg("--profile")
+    cmd.env("MOZ_APP_REMOTINGNAME", "vein-browser")
+        .arg("--profile")
         .arg(&profile)
         .arg("--start-debugger-server")
         .arg(RDP_PORT.to_string())
@@ -134,6 +180,8 @@ fn main() {
 
     if let Some(u) = &open_url {
         cmd.arg(u);
+    } else {
+        cmd.arg("about:blank");
     }
 
     let child = match cmd.spawn() {
@@ -201,7 +249,7 @@ fn main() {
                         }
                     }
                 }
-                thread::sleep(Duration::from_secs(5));
+                thread::sleep(Duration::from_secs(15));
             }
         });
     }
@@ -209,7 +257,6 @@ fn main() {
     let mut branded_once: HashSet<isize> = HashSet::new();
     let mut ever_found = false;
     let mut empty_ticks = 0u32;
-    let mut ticks = 0u32;
     let alive_flag = Arc::clone(&state);
 
     loop {
@@ -225,7 +272,7 @@ fn main() {
             &exe_path,
             &engine,
             &appearance,
-            ticks % 6 == 0,
+            false,
         );
 
         let mut new_hwnd = false;
@@ -253,16 +300,21 @@ fn main() {
             empty_ticks = 0;
         } else {
             empty_ticks += 1;
-            if ever_found && empty_ticks > 12 {
+            if ever_found && empty_ticks > 8 {
                 break;
             }
-            if !ever_found && empty_ticks > 80 {
+            if !ever_found && empty_ticks > 40 {
                 break;
             }
         }
 
-        ticks = ticks.wrapping_add(1);
-        thread::sleep(Duration::from_millis(350));
+        thread::sleep(Duration::from_millis(900));
     }
     alive_flag.gecko_pid.store(0, Ordering::Relaxed);
+    thread::sleep(Duration::from_millis(500));
+    if let Ok((count, vdir)) = backup_credentials_vault(&root) {
+        if count > 0 {
+            log_line(&root, &format!("saved {} vault file(s) to {}", count, vdir.display()));
+        }
+    }
 }

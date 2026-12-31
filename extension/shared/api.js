@@ -79,14 +79,185 @@
     }
   };
 
+  function hexToRgb(hex) {
+    const h = String(hex || "#080808").replace("#", "").trim();
+    const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+    const n = parseInt(full, 16);
+    if (Number.isNaN(n)) return [8, 8, 8];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function hslToHex(h, s, l) {
+    const hue = ((h % 360) + 360) % 360;
+    const sat = Math.max(0, Math.min(1, s));
+    const lig = Math.max(0, Math.min(1, l));
+    const c = (1 - Math.abs(2 * lig - 1)) * sat;
+    const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+    const m = lig - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (hue < 60) [r, g, b] = [c, x, 0];
+    else if (hue < 120) [r, g, b] = [x, c, 0];
+    else if (hue < 180) [r, g, b] = [0, c, x];
+    else if (hue < 240) [r, g, b] = [0, x, c];
+    else if (hue < 300) [r, g, b] = [x, 0, c];
+    else [r, g, b] = [c, 0, x];
+    const toHex = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  }
+
+  function colorFromPadPoint(nx, ny) {
+    const x = Math.max(0, Math.min(1, nx));
+    const y = Math.max(0, Math.min(1, ny));
+    const hue = x * 360;
+    const sat = 0.72 - Math.abs(y - 0.5) * 0.28;
+    const lig = 0.78 - y * 0.42;
+    return hslToHex(hue, sat, lig);
+  }
+
+  function mixHex(aHex, bHex, t) {
+    const [r1, g1, b1] = hexToRgb(aHex);
+    const [r2, g2, b2] = hexToRgb(bHex);
+    const k = Math.max(0, Math.min(1, t));
+    const toHex = (v) => Math.round(v).toString(16).padStart(2, "0");
+    return `#${toHex(r1 + (r2 - r1) * k)}${toHex(g1 + (g2 - g1) * k)}${toHex(b1 + (b2 - b1) * k)}`;
+  }
+
+  function isLightAppearance(appearance) {
+    if (!appearance) return false;
+    const m = appearance.theme_mode;
+    if (m === "dark") return false;
+    if (m === "light") return true;
+    if (m === "auto" && typeof window !== "undefined" && window.matchMedia) {
+      return window.matchMedia("(prefers-color-scheme: light)").matches;
+    }
+    return appearance.theme_preset === "paper-light";
+  }
+
+  function resolveThemePreset(appearance) {
+    const light = isLightAppearance(appearance);
+    const raw = (appearance && appearance.theme_preset) || "obsidian-glass";
+    if (light) return "paper-light";
+    return raw === "paper-light" ? "obsidian-glass" : raw;
+  }
+
+  function applyThemeWash(appearance) {
+    const stops = appearance && Array.isArray(appearance.theme_stops) ? appearance.theme_stops.filter((s) => s && s.color) : [];
+    const angle = appearance && typeof appearance.theme_angle === "number" ? appearance.theme_angle : 135;
+    const strength = appearance && typeof appearance.theme_strength === "number" ? Math.max(0, Math.min(100, appearance.theme_strength)) : 55;
+    const isLight = isLightAppearance(appearance);
+    let washEl = document.getElementById("veinThemeWash");
+    if (!stops.length) {
+      if (washEl) washEl.remove();
+      document.documentElement.classList.remove("has-theme-gradient");
+      return;
+    }
+    if (!washEl && document.body) {
+      washEl = document.createElement("div");
+      washEl.id = "veinThemeWash";
+      washEl.style.cssText = "position:fixed;inset:0;z-index:0;pointer-events:none;transition:opacity 180ms ease;";
+      document.body.prepend(washEl);
+    }
+    if (washEl) {
+      const layers = stops.map((s) => {
+        const px = Math.round(Math.max(0, Math.min(1, s.x ?? 0.5)) * 100);
+        const py = Math.round(Math.max(0, Math.min(1, s.y ?? 0.5)) * 100);
+        return `radial-gradient(circle at ${px}% ${py}%, ${s.color} 0%, transparent 68%)`;
+      });
+      const linearColors = stops.length === 1 ? `${stops[0].color}, transparent` : stops.map((s) => s.color).join(", ");
+      layers.push(`linear-gradient(${angle}deg, ${linearColors})`);
+      washEl.style.background = layers.join(", ");
+      washEl.style.opacity = ((strength / 100) * (isLight ? 0.14 : 0.10)).toFixed(2);
+    }
+    document.documentElement.classList.add("has-theme-gradient");
+  }
+
+  function applyCustomBackground(appearance) {
+    const url = appearance && typeof appearance.background_url === "string" ? appearance.background_url.trim() : "";
+    const isSidebar = Boolean(document.body && document.body.dataset && document.body.dataset.surface === "sidebar");
+    const allowBg = Boolean(url) && (!isSidebar || !appearance || appearance.background_on_sidebar !== false);
+    const fit = (appearance && appearance.background_fit) || "cover";
+    const blur = appearance && typeof appearance.background_blur === "number" ? Math.max(0, Math.min(24, appearance.background_blur)) : 0;
+    const dim = appearance && typeof appearance.background_dim === "number" ? Math.max(0, Math.min(90, appearance.background_dim)) : 38;
+    const isLight = isLightAppearance(appearance);
+
+    let bgEl = document.getElementById("veinCustomBg");
+    let dimEl = document.getElementById("veinCustomBgDim");
+
+    if (!allowBg) {
+      if (bgEl) bgEl.remove();
+      if (dimEl) dimEl.remove();
+      document.documentElement.classList.remove("has-custom-bg");
+      return;
+    }
+
+    if (!bgEl) {
+      bgEl = document.createElement("div");
+      bgEl.id = "veinCustomBg";
+      bgEl.style.cssText = "position:fixed;inset:-18px;z-index:0;pointer-events:none;background-position:center;background-repeat:no-repeat;";
+      document.body.prepend(bgEl);
+    }
+    if (!dimEl) {
+      dimEl = document.createElement("div");
+      dimEl.id = "veinCustomBgDim";
+      dimEl.style.cssText = "position:fixed;inset:0;z-index:0;pointer-events:none;";
+      bgEl.after(dimEl);
+    }
+
+    bgEl.style.backgroundImage = `url("${url.replace(/"/g, '\\"')}")`;
+    bgEl.style.backgroundSize = fit === "center" ? "auto" : fit;
+    bgEl.style.filter = blur > 0 ? `blur(${blur}px)` : "none";
+    const dimRgb = isLight ? "247, 248, 250" : "5, 6, 8";
+    dimEl.style.background = `rgba(${dimRgb}, ${(dim / 100).toFixed(2)})`;
+    document.documentElement.classList.add("has-custom-bg");
+  }
+
+  function applyCustomCss(appearance) {
+    let styleEl = document.getElementById("veinCustomCss");
+    const chunks = [];
+    if (appearance && Array.isArray(appearance.custom_ui_packs)) {
+      for (const pack of appearance.custom_ui_packs) {
+        if (pack && pack.enabled && typeof pack.css === "string" && pack.css.trim()) {
+          chunks.push(pack.css);
+        }
+      }
+    }
+    if (appearance && typeof appearance.custom_css === "string" && appearance.custom_css.trim()) {
+      chunks.push(appearance.custom_css);
+    }
+    const cssText = chunks.join("\n");
+    if (!cssText) {
+      if (styleEl) styleEl.remove();
+      return;
+    }
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = "veinCustomCss";
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = cssText;
+  }
+
   function applyTheme(appearance) {
     const root = document.documentElement;
-    const key = (appearance && appearance.theme_preset) || "obsidian-glass";
+    const isLight = isLightAppearance(appearance);
+    const key = resolveThemePreset(appearance);
     const p = PRESETS[key] || PRESETS["obsidian-glass"];
+    const stops = appearance && Array.isArray(appearance.theme_stops) ? appearance.theme_stops.filter((s) => s && s.color) : [];
+    const primaryAccent = stops.length ? stops[0].color : null;
+    const opPct = appearance && typeof appearance.glass_opacity === "number" ? Math.max(15, Math.min(100, appearance.glass_opacity)) : 72;
+    const op = opPct / 100;
+    const opStrong = Math.min(0.98, op + 0.16);
+    const [br, bgc, bb] = hexToRgb(p.bg);
+    const glassRgb = isLight ? "255, 255, 255" : `${br}, ${bgc}, ${bb}`;
+    if (document.body) {
+      document.body.classList.toggle("mode-light", isLight);
+      document.body.classList.toggle("mode-dark", !isLight);
+    }
+
     root.style.setProperty("--v-bg", p.bg);
     root.style.setProperty("--v-bg-elev", p.bgElev);
-    root.style.setProperty("--v-glass", p.glass);
-    root.style.setProperty("--v-glass-strong", p.glassStrong);
+    root.style.setProperty("--v-glass", `rgba(${glassRgb}, ${op.toFixed(2)})`);
+    root.style.setProperty("--v-glass-strong", `rgba(${glassRgb}, ${opStrong.toFixed(2)})`);
     root.style.setProperty("--v-fg", p.fg);
     root.style.setProperty("--v-fg-muted", p.muted);
     root.style.setProperty("--v-fg-dim", p.dim);
@@ -96,12 +267,85 @@
     root.style.setProperty("--v-inv-bg", p.invBg);
     root.style.setProperty("--v-inv-fg", p.invFg);
     root.style.setProperty("--v-frame", p.frame);
+    root.style.setProperty("--v-opacity", op.toFixed(2));
+    if (primaryAccent) {
+      root.style.setProperty("--v-sky", primaryAccent);
+      root.style.setProperty("--v-sky-deep", primaryAccent);
+      root.style.setProperty("--ac-accent", primaryAccent);
+      root.style.setProperty("--ac-accent-hover", mixHex(primaryAccent, "#ffffff", 0.2));
+    } else {
+      root.style.setProperty("--v-sky", "#5cb0ff");
+      root.style.setProperty("--v-sky-deep", "#2f8be6");
+      root.style.removeProperty("--ac-accent");
+      root.style.removeProperty("--ac-accent-hover");
+    }
+
+    const boxStyle = (appearance && appearance.box_style) || "soft";
+    const radiusVal = boxStyle === "sharp" ? 0 : (boxStyle === "round" ? 22 : (typeof (appearance && appearance.window_radius) === "number" ? Math.max(0, Math.min(24, appearance.window_radius)) : 14));
+    const smVal = radiusVal === 0 ? 0 : Math.min(16, Math.round(radiusVal * 0.72));
+    const pillVal = radiusVal === 0 ? 0 : 999;
+    root.style.setProperty("--v-radius", `${radiusVal}px`);
+    root.style.setProperty("--v-radius-sm", `${smVal}px`);
+    root.style.setProperty("--v-radius-pill", `${pillVal}px`);
     document.querySelectorAll(".v-grain").forEach((el) => {
       el.style.display = appearance && appearance.grain_overlay === false ? "none" : "block";
     });
     document.querySelectorAll(".v-frame").forEach((el) => {
       el.style.display = appearance && appearance.frame_border === false ? "none" : "block";
     });
+    if (document.body) {
+      applyCustomBackground(appearance);
+      applyThemeWash(appearance);
+    }
+    applyCustomCss(appearance);
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result || ""));
+      fr.onerror = () => reject(new Error("Could not read file"));
+      fr.readAsDataURL(file);
+    });
+  }
+
+  async function uploadBackground(file) {
+    const dataUrl = await readFileAsDataUrl(file);
+    const out = await req("/api/appearance/background", {
+      method: "POST",
+      body: JSON.stringify({ filename: file.name || "bg.png", data_url: dataUrl })
+    });
+    try { await browser.runtime.sendMessage({ type: "vein:theme-sync" }); } catch {}
+    return out;
+  }
+
+  async function clearBackground() {
+    const out = await req("/api/appearance/background", { method: "DELETE" });
+    try { await browser.runtime.sendMessage({ type: "vein:theme-sync" }); } catch {}
+    return out;
+  }
+
+  async function parseUiPackFile(file) {
+    const text = await file.text();
+    if (file.name.toLowerCase().endsWith(".json")) {
+      const obj = JSON.parse(text);
+      return {
+        name: String(obj.name || file.name.replace(/\.json$/i, "")).slice(0, 48),
+        css: String(obj.css || ""),
+        background_url: typeof obj.background_url === "string" ? obj.background_url : null,
+        glass_opacity: typeof obj.glass_opacity === "number" ? obj.glass_opacity : null,
+        box_style: typeof obj.box_style === "string" ? obj.box_style : null,
+        theme_preset: typeof obj.theme_preset === "string" ? obj.theme_preset : null
+      };
+    }
+    return {
+      name: file.name.replace(/\.css$/i, "").slice(0, 48) || "Custom UI",
+      css: text,
+      background_url: null,
+      glass_opacity: null,
+      box_style: null,
+      theme_preset: null
+    };
   }
 
   async function req(path, options) {
@@ -206,9 +450,24 @@
     }
   }
 
+  if (typeof browser !== "undefined" && browser.runtime && browser.runtime.onMessage) {
+    browser.runtime.onMessage.addListener((msg) => {
+      if (msg && msg.type === "vein:theme-changed") {
+        getState().then((fresh) => {
+          if (fresh && fresh.state && fresh.state.settings && fresh.state.settings.appearance) {
+            applyTheme(fresh.state.settings.appearance);
+            window.dispatchEvent(new CustomEvent("vein:theme-applied", { detail: fresh.state }));
+          }
+        }).catch(() => {});
+      }
+    });
+  }
+
   window.VeinAPI = {
     API_BASE,
     PRESETS,
+    isLightAppearance,
+    resolveThemePreset,
     applyTheme,
     getState,
     saveSettings,
@@ -217,6 +476,11 @@
     toggleMod,
     exportProfile,
     importProfile,
+    uploadBackground,
+    clearBackground,
+    parseUiPackFile,
+    colorFromPadPoint,
+    mixHex,
     searchUrl
   };
 })();

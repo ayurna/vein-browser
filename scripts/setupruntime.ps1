@@ -12,7 +12,7 @@ if (-not (Test-Path $SourceDir)) {
 }
 
 New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null
-robocopy $SourceDir $RuntimeDir /MIR /NFL /NDL /NJH /NJS /NP /XD "uninstall" "desktop-launcher" /XF "crashreporter.exe" "default-browser-agent.exe" "firefox.exe.sig" "maintenanceservice.exe" "maintenanceservice_installer.exe" | Out-Null
+robocopy $SourceDir $RuntimeDir /MIR /NFL /NDL /NJH /NJS /NP /XD "uninstall" "desktop-launcher" "distribution" /XF "crashreporter.exe" "default-browser-agent.exe" "firefox.exe.sig" "maintenanceservice.exe" "maintenanceservice_installer.exe" | Out-Null
 if ($LASTEXITCODE -ge 8) {
     throw "robocopy failed with code $LASTEXITCODE"
 }
@@ -238,6 +238,15 @@ public static class IconPatcher
 
 Add-Type -TypeDefinition $code
 [IconPatcher]::PatchAllIcons($newExe, $IcoPath)
+& powershell -ExecutionPolicy Bypass -File "c:\Users\THIS PC\vein\scripts\patchversion.ps1" -ExePath $newExe
+$pluginExe = Join-Path $RuntimeDir "plugin-container.exe"
+if (Test-Path $pluginExe) {
+    & powershell -ExecutionPolicy Bypass -File "c:\Users\THIS PC\vein\scripts\patchversion.ps1" -ExePath $pluginExe -FileDescription "Vein" -ProductName "Vein"
+}
+$omniJar = Join-Path $RuntimeDir "browser\omni.ja"
+if (Test-Path $omniJar) {
+    & python "c:\Users\THIS PC\vein\scripts\patchbrand.py" $omniJar
+}
 
 $wsh = New-Object -ComObject WScript.Shell
 $shortcuts = @(

@@ -28,6 +28,14 @@
 
     <div class="blk-stats">
       <div class="v-glass stat-card">
+        <div class="v-eyebrow">ADS BLOCKED</div>
+        <div class="stat-val" id="statAds">0</div>
+      </div>
+      <div class="v-glass stat-card">
+        <div class="v-eyebrow">FILTER RULES</div>
+        <div class="stat-val" id="statRules">224</div>
+      </div>
+      <div class="v-glass stat-card">
         <div class="v-eyebrow">TRACKERS</div>
         <div class="stat-val" id="statTracking">STRICT</div>
       </div>
@@ -40,7 +48,7 @@
         <div class="stat-val" id="statDoh">ON</div>
       </div>
       <div class="v-glass stat-card">
-        <div class="v-eyebrow">BLOCKED EXTENSIONS</div>
+        <div class="v-eyebrow">BLOCKED EXTS</div>
         <div class="stat-val" id="statBlocked">00</div>
       </div>
     </div>
@@ -48,7 +56,44 @@
     <hr class="v-rule-dotted">
 
     <section class="blk-section">
-      <div class="v-eyebrow">01 / TRACKING AND PRIVACY CONTROLS</div>
+      <div class="blk-sec-head">
+        <div class="v-eyebrow">01 / BUILT-IN ADBLOCK ENGINE</div>
+        <button class="v-btn" id="btnResetAds" type="button">RESET COUNT</button>
+      </div>
+      <div class="v-glass blk-group">
+        <div class="blk-row">
+          <div>
+            <div class="blk-title">Block Ads, Popups, Trackers &amp; YouTube Ads</div>
+            <div class="blk-desc">Native C++ declarativeNetRequest filtering plus zero-overhead cosmetic hiding.</div>
+          </div>
+          <input type="checkbox" class="v-toggle" id="optAdblock" checked>
+        </div>
+        <div class="blk-row blk-col">
+          <div>
+            <div class="blk-title">Allowlist (Disable Adblock on Site)</div>
+            <div class="blk-desc">Add domains to allow ads on specific websites (e.g. example.com).</div>
+          </div>
+          <form class="blk-inline-form" id="allowForm">
+            <input id="allowInput" class="blk-input" type="text" placeholder="example.com">
+            <button class="v-btn v-btn-solid" type="submit">ALLOW</button>
+          </form>
+          <div class="blk-chips" id="allowList"></div>
+        </div>
+        <div class="blk-row blk-col">
+          <div>
+            <div class="blk-title">Custom Blocklist</div>
+            <div class="blk-desc">One domain per line to block globally (e.g. ads.example.com).</div>
+          </div>
+          <textarea id="customRulesBox" class="blk-textarea" rows="4" placeholder="ads.example.com"></textarea>
+          <div class="blk-inline-actions">
+            <button class="v-btn v-btn-solid" id="btnSaveCustom" type="button">SAVE CUSTOM RULES</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="blk-section">
+      <div class="v-eyebrow">02 / TRACKING AND PRIVACY CONTROLS</div>
       <div class="v-glass blk-group">
         <div class="blk-row">
           <div>
@@ -86,7 +131,7 @@
 
     <section class="blk-section">
       <div class="blk-sec-head">
-        <div class="v-eyebrow">02 / EXTENSION BLOCKER</div>
+        <div class="v-eyebrow">03 / EXTENSION BLOCKER</div>
         <span class="v-eyebrow" id="saveBadge">SYNCED</span>
       </div>
       <div class="blk-list" id="extList"></div>

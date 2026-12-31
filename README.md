@@ -66,6 +66,18 @@ powershell -ExecutionPolicy Bypass -File scripts\buildinstaller.ps1
 ```
 Output: `release\Vein-Setup.exe`.
 
+## macOS Application Bundle (Vein.app and DMG)
+
+On macOS 12+, build a native recognizable `Vein.app` bundle (with `Info.plist`, `vein.icns`, HTTP/HTTPS URL registration, ad-hoc signature, and drag-to-Applications `.dmg`):
+```sh
+sh scripts/buildmac.sh
+```
+Outputs: `release/Vein.app` and `release/Vein-macOS.dmg`. If Gatekeeper blocks an unsigned local build after downloading, clear the quarantine attribute once:
+```sh
+xattr -cr /Applications/Vein.app
+```
+Profile data on macOS is stored under `~/Library/Application Support/Vein/data` so the `.app` bundle stays writable and cleanly signed.
+
 ## Running the Desktop Browser From Source
 
 Run all commands from the repository root (`c:\Users\THIS PC\vein`).

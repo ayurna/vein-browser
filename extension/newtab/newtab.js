@@ -12,6 +12,7 @@
     pfpHeroCard: document.getElementById("pfpHeroCard"),
     statusLine: document.getElementById("statusLine"),
     footerMode: document.getElementById("footerMode"),
+    cornerBtn: document.getElementById("btnCornerToggle"),
     themeBtn: document.getElementById("btnThemeToggle"),
     clock: document.getElementById("heroClock"),
     date: document.getElementById("heroDate"),
@@ -27,7 +28,17 @@
   };
 
   function isLightMode() {
-    return Boolean(state && state.settings && state.settings.appearance && state.settings.appearance.theme_preset === "paper-light");
+    return Boolean(state && state.settings && VeinAPI.isLightAppearance(state.settings.appearance));
+  }
+
+  function currentBoxStyle() {
+    return (state && state.settings && state.settings.appearance && state.settings.appearance.box_style) || "soft";
+  }
+
+  function boxStyleLabel(style) {
+    if (style === "sharp") return "BOX";
+    if (style === "round") return "ROUND";
+    return "CURVED";
   }
 
   function applyModeClasses() {
@@ -35,7 +46,10 @@
     document.body.classList.toggle("mode-light", light);
     document.body.classList.toggle("mode-dark", !light);
     els.themeBtn.textContent = light ? "DARK" : "LIGHT";
-    els.footerMode.textContent = light ? "LIGHT HALFTONE" : "DARK HALFTONE";
+    els.footerMode.textContent = light ? "LIGHT" : "DARK";
+    if (els.cornerBtn) {
+      els.cornerBtn.textContent = boxStyleLabel(currentBoxStyle());
+    }
     const showPfp = !state || !state.settings || !state.settings.appearance || state.settings.appearance.pfp_home_art !== false;
     els.pfpHeroCard.style.display = showPfp ? "block" : "none";
   }
@@ -105,13 +119,30 @@
       pointerY = e.clientY / Math.max(1, window.innerHeight);
     });
 
-    function draw() {
+    let lastDraw = 0;
+    let rafId = null;
+
+    function draw(now) {
+      rafId = null;
+      if (document.hidden) return;
+      if (typeof now === "number" && now - lastDraw < 42) {
+        rafId = requestAnimationFrame(draw);
+        return;
+      }
+      lastDraw = typeof now === "number" ? now : 0;
+
       const light = isLightMode();
+      const hasCustomBg = document.documentElement.classList.contains("has-custom-bg");
+      if (hasCustomBg) {
+        ctx.clearRect(0, 0, w, h);
+        rafId = requestAnimationFrame(draw);
+        return;
+      }
       ctx.fillStyle = light ? "#f7f8fa" : "#000000";
       ctx.fillRect(0, 0, w, h);
 
       if (artEnabled) {
-        const cell = Math.max(12, Math.round(24 - (dotDensity / 100) * 10));
+        const cell = Math.max(18, Math.round(28 - (dotDensity / 100) * 10));
         const cols = Math.ceil(w / cell) + 1;
         const rows = Math.ceil(h / cell) + 1;
         const pCol = pointerX * cols;
@@ -119,17 +150,17 @@
 
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
-            const nx = c * 0.12;
-            const ny = r * 0.12;
+            const nx = c * 0.14;
+            const ny = r * 0.14;
             const base = smoothNoise(nx, ny, t) * 0.5 + 0.5;
             const distP = Math.hypot(c - pCol, r - pRow);
-            const hoverBoost = Math.max(0, 1 - distP / 14) * 0.28;
+            const hoverBoost = Math.max(0, 1 - distP / 12) * 0.25;
             const field = Math.min(1, Math.max(0, (base - 0.34) * 1.95 + hoverBoost));
-            if (field <= 0.04) continue;
+            if (field <= 0.05) continue;
 
             const px = c * cell + cell * 0.5;
             const py = r * cell + cell * 0.5;
-            const size = cell * (0.24 + field * 0.94);
+            const size = cell * (0.24 + field * 0.92);
             const roundness = size * (0.5 - field * 0.24);
 
             if (light) {
@@ -180,11 +211,17 @@
       }
 
       const speedFactor = Math.max(0.15, (animSpeed / 50) * 1.0);
-      t += 0.012 * speedFactor;
-      requestAnimationFrame(draw);
+      t += 0.022 * speedFactor;
+      rafId = requestAnimationFrame(draw);
     }
 
-    draw();
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && rafId === null) {
+        rafId = requestAnimationFrame(draw);
+      }
+    });
+
+    rafId = requestAnimationFrame(draw);
   }
 
   function currentWorkspace() {
@@ -200,7 +237,18 @@
     for (const ws of state.workspaces) {
       const btn = document.createElement("button");
       btn.className = "ws-btn" + (ws.id === activeId ? " active" : "");
-      btn.textContent = `${ws.code} ${ws.name}`;
+      if (ws.icon_url) {
+        const ic = document.createElement("img");
+        ic.className = "ws-btn-icon";
+        ic.src = ws.icon_url;
+        ic.alt = "";
+        btn.appendChild(ic);
+        btn.appendChild(document.createTextNode(ws.name));
+      } else if (ws.emoji) {
+        btn.textContent = `${ws.emoji} ${ws.name}`;
+      } else {
+        btn.textContent = `${ws.code} ${ws.name}`;
+      }
       btn.addEventListener("click", async () => {
         state.active_workspace_id = ws.id;
         renderWorkspaces();
@@ -215,9 +263,9 @@
 
     const activeWs = currentWorkspace();
     if (activeWs) {
-      els.wsCodeLabel.textContent = `${activeWs.code} / WORKSPACE`;
-      els.wsHeading.textContent = activeWs.name;
-      els.tabsLabel.textContent = `02 / ${activeWs.name.toUpperCase()} TABS`;
+      if (els.wsCodeLabel) els.wsCodeLabel.textContent = `${activeWs.code} / WORKSPACE`;
+      if (els.wsHeading) els.wsHeading.textContent = activeWs.name;
+      els.tabsLabel.textContent = `${activeWs.name.toUpperCase()} TABS`;
       els.essGrid.innerHTML = "";
       (activeWs.essentials || []).forEach((site, idx) => {
         const card = document.createElement("div");
@@ -289,6 +337,19 @@
     if (!state || !state.settings) return;
     const next = isLightMode() ? "obsidian-glass" : "paper-light";
     state.settings.appearance.theme_preset = next;
+    state.settings.appearance.theme_mode = next === "paper-light" ? "light" : "dark";
+    VeinAPI.applyTheme(state.settings.appearance);
+    applyModeClasses();
+    try { await VeinAPI.saveSettings(state.settings); } catch {}
+  }
+
+  async function cycleBoxStyle() {
+    if (!state || !state.settings) return;
+    const order = ["soft", "round", "sharp"];
+    const cur = currentBoxStyle();
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    state.settings.appearance.box_style = next;
+    state.settings.appearance.window_radius = next === "sharp" ? 0 : (next === "round" ? 22 : 14);
     VeinAPI.applyTheme(state.settings.appearance);
     applyModeClasses();
     try { await VeinAPI.saveSettings(state.settings); } catch {}
@@ -296,6 +357,7 @@
 
   function bind() {
     els.themeBtn.addEventListener("click", toggleLightDark);
+    if (els.cornerBtn) els.cornerBtn.addEventListener("click", cycleBoxStyle);
 
     els.searchForm.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -313,14 +375,19 @@
     document.getElementById("navNotes").addEventListener("click", () => openExt("notes/index.html"));
     document.getElementById("navPrism").addEventListener("click", () => openExt("prism/index.html"));
     document.getElementById("navSplit").addEventListener("click", () => openExt("split/index.html"));
-    document.getElementById("navSidebar").addEventListener("click", () => {
-      browser.runtime.sendMessage({ type: "vein:toggle-sidebar" }).catch(() => {});
-    });
+    const navSidebar = document.getElementById("navSidebar");
+    if (navSidebar) {
+      navSidebar.addEventListener("click", () => {
+        browser.runtime.sendMessage({ type: "vein:toggle-sidebar" }).catch(() => {});
+      });
+    }
     document.getElementById("navBlocked").addEventListener("click", () => openExt("blocked/index.html"));
     document.getElementById("navMods").addEventListener("click", () => openExt("extensions/index.html"));
-    document.getElementById("navExtensions").addEventListener("click", () => openExt("extensions/index.html#installed"));
+    const navExt = document.getElementById("navExtensions");
+    if (navExt) navExt.addEventListener("click", () => openExt("extensions/index.html#installed"));
     document.getElementById("navSettings").addEventListener("click", () => openExt("settings/index.html"));
-    document.getElementById("btnAllMods").addEventListener("click", () => openExt("extensions/index.html"));
+    const btnAllMods = document.getElementById("btnAllMods");
+    if (btnAllMods) btnAllMods.addEventListener("click", () => openExt("extensions/index.html"));
 
     const pinForm = document.getElementById("pinForm");
     const pinTitle = document.getElementById("pinTitle");
@@ -376,6 +443,13 @@
 
     document.querySelectorAll("[data-page]").forEach((btn) => {
       btn.addEventListener("click", () => openExt(btn.dataset.page));
+    });
+
+    window.addEventListener("vein:theme-applied", (ev) => {
+      if (ev && ev.detail) {
+        state = ev.detail;
+        applyModeClasses();
+      }
     });
 
     browser.runtime.onMessage.addListener((msg) => {
@@ -442,13 +516,16 @@
 
     let selectedEngine = (state && state.settings && state.settings.general && state.settings.general.search_engine) || "duckduckgo";
     let selectedTheme = (state && state.settings && state.settings.appearance && state.settings.appearance.theme_preset) || "obsidian-glass";
+    let selectedBox = (state && state.settings && state.settings.appearance && state.settings.appearance.box_style) || "soft";
 
     const engineBtns = Array.from(document.querySelectorAll(".eng-opt[data-engine]"));
     const themeBtns = Array.from(document.querySelectorAll(".theme-opt[data-theme]"));
+    const cornerBtns = Array.from(document.querySelectorAll(".corner-opt[data-box]"));
 
     function paintSelection() {
       engineBtns.forEach((b) => b.classList.toggle("active", b.dataset.engine === selectedEngine));
       themeBtns.forEach((b) => b.classList.toggle("active", b.dataset.theme === selectedTheme));
+      cornerBtns.forEach((b) => b.classList.toggle("active", b.dataset.box === selectedBox));
     }
 
     engineBtns.forEach((b) => {
@@ -470,6 +547,19 @@
       });
     });
 
+    cornerBtns.forEach((b) => {
+      b.addEventListener("click", () => {
+        selectedBox = b.dataset.box;
+        if (state && state.settings && state.settings.appearance) {
+          state.settings.appearance.box_style = selectedBox;
+          state.settings.appearance.window_radius = selectedBox === "sharp" ? 0 : (selectedBox === "round" ? 22 : 14);
+          VeinAPI.applyTheme(state.settings.appearance);
+          applyModeClasses();
+        }
+        paintSelection();
+      });
+    });
+
     paintSelection();
     modal.hidden = false;
 
@@ -477,6 +567,9 @@
       if (state && state.settings) {
         state.settings.general.search_engine = selectedEngine;
         state.settings.appearance.theme_preset = selectedTheme;
+        state.settings.appearance.theme_mode = selectedTheme === "paper-light" ? "light" : "dark";
+        state.settings.appearance.box_style = selectedBox;
+        state.settings.appearance.window_radius = selectedBox === "sharp" ? 0 : (selectedBox === "round" ? 22 : 14);
         VeinAPI.applyTheme(state.settings.appearance);
         applyModeClasses();
         try { await VeinAPI.saveSettings(state.settings); } catch {}

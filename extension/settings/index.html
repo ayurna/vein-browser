@@ -397,10 +397,21 @@
               </div>
               <div class="setting-row">
                 <div class="setting-copy">
-                  <div class="setting-title">Viewport Corner Radius (<span id="valRadius">8</span>px)</div>
-                  <div class="setting-desc">Rounds the inner page viewport frame.</div>
+                  <div class="setting-title">Box Style</div>
+                  <div class="setting-desc">Switch between curved, round, or sharp boxy corners across Vein.</div>
                 </div>
-                <input type="range" id="optRadius" min="0" max="18" class="moz-range">
+                <select id="optBoxStyle" class="moz-select">
+                  <option value="soft">Curved (Default)</option>
+                  <option value="round">Round</option>
+                  <option value="sharp">Box (Sharp Corners)</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title">Viewport Corner Radius (<span id="valRadius">14</span>px)</div>
+                  <div class="setting-desc">Fine-tune curve radius for cards, bars, and window frame.</div>
+                </div>
+                <input type="range" id="optRadius" min="0" max="24" class="moz-range">
               </div>
               <div class="setting-row">
                 <div class="setting-copy">
@@ -440,6 +451,104 @@
                   <div class="setting-desc">Thin border framing the Vein window and pages.</div>
                 </div>
               </label>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <h2>Custom Background (File or Extension / Web URL)</h2>
+            <div class="moz-card">
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title">Background Image or GIF</div>
+                  <div class="setting-desc" id="bgStatusDesc">Upload a local PNG, JPG, WebP, or GIF, or paste an image / moz-extension:// URL.</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <label class="moz-button primary" style="cursor:pointer;">
+                    Upload File
+                    <input type="file" id="optBgFile" accept="image/*" hidden>
+                  </label>
+                  <button class="moz-button" id="btnClearBg" type="button">Clear</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title">Background URL</div>
+                  <div class="setting-desc">Works with https:// links and extension moz-extension:// assets.</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <input id="optBgUrl" class="moz-input" placeholder="https://... or moz-extension://...">
+                  <button class="moz-button" id="btnApplyBgUrl" type="button">Apply</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title">Background Fit</div>
+                  <div class="setting-desc">Scale mode for Home, Sidebar, and Vein pages.</div>
+                </div>
+                <select id="optBgFit" class="moz-select">
+                  <option value="cover">Fill (Cover)</option>
+                  <option value="contain">Fit (Contain)</option>
+                  <option value="center">Center</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title">Background Blur (<span id="valBgBlur">0</span>px)</div>
+                  <div class="setting-desc">Soften background details behind cards and glass panels.</div>
+                </div>
+                <input type="range" id="optBgBlur" min="0" max="24" class="moz-range">
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title">Background Dim (<span id="valBgDim">38</span>%)</div>
+                  <div class="setting-desc">Adjust contrast overlay for crisp readable text.</div>
+                </div>
+                <input type="range" id="optBgDim" min="0" max="90" class="moz-range">
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title">Show background on Sidebar too</div>
+                  <div class="setting-desc">Shares your custom wallpaper and transparency with the Vein Sidebar.</div>
+                </div>
+                <input type="checkbox" class="moz-toggle" id="optBgOnSidebar">
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <h2>Custom UI / CSS Adder</h2>
+            <div class="moz-card">
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title">Import UI Pack or CSS File</div>
+                  <div class="setting-desc">Load a .css stylesheet or shareable Vein .json UI pack into Home, Sidebar, and browser chrome.</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <label class="moz-button primary" style="cursor:pointer;">
+                    Import .css / .json
+                    <input type="file" id="optUiPackFile" accept=".css,.json,text/css,application/json" hidden>
+                  </label>
+                  <button class="moz-button" id="btnExportUiPack" type="button">Export UI Pack</button>
+                </div>
+              </div>
+              <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:10px;">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <input id="newUiPackName" class="moz-input" style="flex:1;" placeholder="UI Pack name (e.g. Glass Noir)">
+                  <button class="moz-button primary" id="btnAddUiPack" type="button">Add UI Pack</button>
+                </div>
+                <textarea id="newUiPackCss" class="moz-input" rows="4" style="width:100%;font-family:monospace;resize:vertical;" placeholder=":root { --v-sky: #7dd3fc; }"></textarea>
+              </div>
+              <div id="customUiPackList"></div>
+              <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                  <div>
+                    <div class="setting-title">Global Custom CSS</div>
+                    <div class="setting-desc">Applied live across Vein pages and written into userChrome.css.</div>
+                  </div>
+                  <button class="moz-button" id="btnApplyCustomCss" type="button">Apply CSS</button>
+                </div>
+                <textarea id="optCustomCss" class="moz-input" rows="5" style="width:100%;font-family:monospace;resize:vertical;" placeholder=".hero-clock { letter-spacing: 0.02em; }"></textarea>
+              </div>
             </div>
           </div>
         </section>
@@ -514,6 +623,21 @@
 
         <section class="pref-pane" data-sec="backup">
           <h1>Sync &amp; Backup</h1>
+          <div class="setting-group">
+            <h2>Saved Logins &amp; Update Vault</h2>
+            <div class="moz-card">
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <div class="setting-title">Stay signed in across updates</div>
+                  <div class="setting-desc" id="vaultStatusDesc">Keeps cookies, saved passwords, bookmarks, history, notes, and settings locally in your encrypted AppData vault so updates never log you out.</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button class="moz-button primary" id="btnVaultBackup" type="button">Save Vault Now</button>
+                  <button class="moz-button" id="btnVaultRestore" type="button">Restore Logins</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <div class="setting-group">
             <h2>Configuration Profile</h2>
             <div class="moz-card">
